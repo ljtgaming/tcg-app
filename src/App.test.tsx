@@ -3,8 +3,15 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './App';
 import fixture from './fixtures/catalog.csv?raw';
+import { parseCatalog, unknownPrinting } from './catalog';
 import { readCatalog, readInventory, saveCatalog, saveInventory } from './storage';
 import * as storage from './storage';
+
+function variantCsv(variants: object[], top: object = {}): string {
+  const row = { cardId: 'X', name: 'Example', sourceCardId: 'X', sourceVariantId: '', cardset: 'Base set', ...top, variants: JSON.stringify(variants) };
+  const escape = (value: string) => `"${value.replace(/"/g, '""')}"`;
+  return [Object.keys(row).join(','), Object.values(row).map(escape).join(',')].join('\n');
+}
 
 beforeEach(async () => {
   await saveInventory([]);
@@ -361,6 +368,39 @@ describe('first inventory flow', () => {
     await screen.findAllByText('Monkey.D.Luffy', { selector: 'h3' });
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect((await readInventory())[0].quantity).toBe(2);
+  });
+
+  it('refreshes saved top-level catalog identities and preserves legacy owned and explicitly unknown printings', async () => {
+    const user = userEvent.setup();
+    const topSet = JSON.stringify([{ name: 'Base set', imageUrl: ['https://example.com/X.png', 'https://example.com/X_p1.png'] }]);
+    const top = { cardset: topSet };
+    const old = parseCatalog(variantCsv([], top), 'public:one-piece.csv');
+    const variants = [
+      { sourceCardId: 'X', sourceVariantId: '-', cardset: [{ name: 'Base set', imageUrl: ['https://example.com/X.png'] }] },
+      { sourceCardId: 'X_p1', sourceVariantId: 'p1', cardset: [{ name: 'Base set', imageUrl: ['https://example.com/X_p1.png'] }] },
+    ];
+    await saveCatalog(old);
+    const oldUnknown = unknownPrinting(old.printings[0]);
+    await saveInventory([
+      { id: 'known', printing: old.printings[0], quantity: 2 },
+      { id: 'unknown', printing: oldUnknown, quantity: 3 },
+    ]);
+    render(<App />);
+    expect(await screen.findByRole('heading', { name: 'Example' })).toBeInTheDocument();
+    expect(fetch).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Import / refresh catalog' }));
+    vi.mocked(fetch).mockResolvedValueOnce(new Response(variantCsv(variants, top)));
+    await user.click(screen.getByRole('button', { name: 'Refresh public catalog' }));
+    expect(await screen.findByText('Loaded 2 printing(s) from the public catalog. Existing inventory was not changed.')).toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { name: 'Example' })).toHaveLength(2);
+    expect(screen.getByText('5 owned')).toBeInTheDocument();
+    expect((await readCatalog())?.printings[0].id).toBe(old.printings[0].id);
+    expect((await readInventory()).map((row) => [row.id, row.printing.id, row.quantity])).toEqual([['known', old.printings[0].id, 2], ['unknown', oldUnknown.id, 3]]);
+    vi.mocked(fetch).mockResolvedValueOnce(new Response('cardId,name,variants\nX,Example,"{bad"'));
+    await user.click(screen.getByRole('button', { name: 'Refresh public catalog' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('invalid variants JSON');
+    expect((await readCatalog())?.printings).toHaveLength(2);
+    expect((await readInventory()).map((row) => row.quantity)).toEqual([2, 3]);
   });
 
   it('keeps search visible and opens catalog tools for recovery, but collapses them when a catalog is saved', async () => {

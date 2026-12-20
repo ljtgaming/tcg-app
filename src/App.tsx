@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { FormEvent, KeyboardEvent, ReactNode } from 'react';
 import { mergeCatalog, normalizeImage, parseCatalog, searchCatalog, unknownPrinting } from './catalog';
 import { cardImage, cardImageConfig } from './images';
-import { addToInventory, displaySet, editInventoryRow, gameId, imageFrom, matchingDetails, newId, optional, positiveQuantity, printingInventory, printingLabel, relatedPrintings, removeInventoryRow, setData, unknownPrintingId } from './model';
+import { addToInventory, displaySet, editInventoryRow, gameId, imageFrom, matchingDetails, newId, optional, positiveQuantity, printingInventory, printingLabel, relatedPrintings, removeInventoryRow, samePrinting, setData, unknownPrintingId } from './model';
 import type { Catalog, InventoryRow, Printing, TrackedDetails } from './model';
 import { errorMessage, readCatalog, readInventory, saveCatalog, saveInventory } from './storage';
 import InventoryBackup from './InventoryBackup';
@@ -194,7 +194,7 @@ function AddForm({ printing, rows, initialDetails, onSave, onClose }: { printing
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const selected = choice === 'unknown' && printing.origin === 'catalog' ? unknownPrinting(printing) : choice === 'confirmed' ? { ...printing, known: true } : printing;
-  const matching = rows.filter((row) => row.printing.id === selected.id && matchingDetails(row, details));
+  const matching = rows.filter((row) => samePrinting(row.printing, selected) && matchingDetails(row, details));
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -489,7 +489,7 @@ function App() {
 
   function openDetail(printing: Printing, trigger: HTMLButtonElement) {
     detailTrigger.current = trigger;
-    const matching = printing.origin === 'catalog' ? catalog?.printings.find((other) => other.id === printing.id || (printing.id.startsWith('unknown:') && unknownPrintingId(other) === printing.id)) : undefined;
+    const matching = printing.origin === 'catalog' ? catalog?.printings.find((other) => samePrinting(other, printing) || (printing.id.startsWith('unknown:') && (unknownPrintingId(other) === printing.id || other.legacyIds?.includes(printing.id)))) : undefined;
     setDetail(matching?.cardText ? { ...printing, cardText: { ...printing.cardText, ...matching.cardText } } : printing);
   }
 

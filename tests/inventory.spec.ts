@@ -134,6 +134,35 @@ test('loads the bundled public catalog on mobile and does not refetch it on relo
   expect(requests).toBe(1);
 });
 
+test('the real public catalog expands printings and refresh preserves saved ownership', async ({ page }) => {
+  let requests = 0;
+  await page.route('**/catalog/one-piece.csv', (route) => { requests++; return route.continue(); });
+  await page.goto('/');
+  await expect(page.getByText('Loaded 5256 printing(s) from the public catalog.')).toBeVisible();
+  const search = page.getByRole('searchbox');
+  await search.fill('EB01-009');
+  const cards = page.getByRole('article');
+  await expect(cards).toHaveCount(3);
+  await expect(cards.nth(0)).toContainText('-ONE PIECE CARD THE BEST vol.2- [PRB-02]');
+  await expect(cards.nth(1)).toContainText('Variant r1');
+  await expect(cards.nth(2)).toContainText('-Memorial Collection- [EB-01]');
+  await cards.nth(2).getByRole('button', { name: 'Add Just Shut Up and Come with Us!!!! Standard / unspecified variant' }).click();
+  await page.getByRole('radio', { name: 'Confirm this exact printing' }).check();
+  await page.getByRole('button', { name: 'Save to inventory' }).click();
+  await expect(page.getByRole('button', { name: 'My Inventory (1)' })).toBeVisible();
+  await page.getByRole('button', { name: 'Import / refresh catalog' }).click();
+  await page.getByRole('button', { name: 'Refresh public catalog' }).click();
+  await expect(page.getByText('Loaded 5256 printing(s) from the public catalog. Existing inventory was not changed.')).toBeVisible();
+  await expect(cards.nth(2).getByText('1 owned')).toBeVisible();
+  expect(requests).toBe(2);
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'My Inventory (1)' })).toBeVisible();
+  expect(requests).toBe(2);
+  await page.getByRole('searchbox').fill('EB01-009');
+  await expect(page.getByRole('article')).toHaveCount(3);
+  await expect(page.getByRole('article').nth(2).getByText('1 owned')).toBeVisible();
+});
+
 test('blocked official artwork offers a direct link without requesting the image', async ({ page }) => {
   let imageRequests = 0;
   await page.route('https://asia-en.onepiece-cardgame.com/**', (route) => { imageRequests++; return route.abort(); });

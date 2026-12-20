@@ -32,28 +32,34 @@ profiles and game rules are out of scope for the first release.
 ### MVP 1 feature tracker
 
 `P0` = MVP-essential; `P1` = important after MVP; `P2` = later or optional.
-`Not started` / `In progress` / `Blocked` / `Done` are feature statuses.
+`Not started` / `In progress` / `Blocked` / `Ready for review` / `Done` are
+feature statuses. `Ready for review` means implementation and relevant checks
+are complete; review or merging is pending.
 `Done` means implemented, verified, and merged into the agreed branch, or
 accepted at an agreed completion point if no branch workflow is used. The
-current folder has no Git metadata; no completion point has been agreed, so
-the implemented features below remain `In progress` despite passing checks.
+agreed baseline is `main` (`a2951f4` before F2), with no remote configured.
+Use a feature branch and PR for substantial future changes, and mark them
+`Done` after verification and merge to `main`. Small fixes and README-only
+updates may be committed directly to `main`; if explicitly choosing direct
+commit for a feature, verification and commit to `main` are its completion
+point. F2 uses that direct-commit exception; no PR or merge is needed.
 The older topic-status table below uses separate planning labels.
 
 | ID | Feature | Priority | Status | Depends on | Acceptance criterion / verification |
 | --- | --- | --- | --- | --- | --- |
 | F1 | Foundation and responsive shell | P0 | In progress | - | React/TypeScript/Vite, local-only app, navigation and accessible recovery states. Lint, type-check and build passed; mobile/desktop browser checks passed. |
-| F2 | Catalog search, import/refresh and exact printing selection | P0 | In progress | F1 | Name/ID search, stable distinct printings and explicit unknown fallback; failed imports preserve saved catalog and inventory. Existing CSV/import tests and browser checks passed; expand embedded public CSV variants without guessing or breaking stable IDs. |
+| F2 | Catalog search, import/refresh and exact printing selection | P0 | Done | F1 | Name/ID search, stable distinct printings and explicit unknown fallback; failed imports preserve saved catalog and inventory. Embedded variants expanded to 5,256 distinct printings from 3,031 top-level IDs; all 3,031 legacy IDs and aliases for previously unknown/flat base entries are preserved. 74 unit/component and 20 Chromium tests passed, including real public load/refresh; lint, type-check, build and `git diff --check` passed. Direct commit to `main` is the agreed completion point; no PR or merge is required. |
 | F3 | Inventory and manual entry | P0 | In progress | F1; F2 for catalog-backed add | Positive quantities, manual/custom entries, edit/remove, duplicate choices and IndexedDB reload persistence; storage failures surface. Unit/component and browser checks passed. |
 | F4 | Inventory browsing, filters and card details | P0 | In progress | F2, F3 | Owned search and set/condition/language/variant/location filters; detail from catalog or inventory, known text/Trigger/stats, and no implicit add. Unit/component and browser checks passed. |
 | F5 | Inventory backup and restore | P0 | In progress | F3 | Versioned JSON, full validation, preview/conflict handling, confirmed replacement, custom/unknown preservation, last export and recovery guidance. Unit/component and browser checks passed. |
 | F6 | Independent selling-post editor and local history | P0 | In progress | F1; F2 for catalog selection | Owned/unowned cards, independent quantities, optional prices, editable template/text, explicit save/history, and no inventory/catalog mutation. Unit/component and browser checks passed. |
 | F7 | Public release readiness | P0 | Blocked | F1; F2 for complete catalog data | Verify publishing rights for catalog data and artwork; configure the GitHub Pages build/deploy if used, and verify the deployed app and public catalog. Hosting is recommended, not confirmed; publication permission and deployment are unverified. |
 
-F2 and F7 are the remaining workstreams. F2 is ready to implement; F7's
-permission decision is separate and blocks public publication, not local MVP
-work. F1 and F3-F6 are implemented; their `In progress` labels reflect only
-the unagreed completion point, not known missing implementation. No MVP 2
-ideas are promoted here.
+F2 is implemented and verified; F7 is the remaining workstream and is
+blocked for public publication by unverified permission and deployment, not
+for local MVP work. F1-F6 are implemented; F2 is `Done` under the direct
+commit exception, and the other implemented features retain their existing
+statuses pending separate review. No MVP 2 ideas are promoted here.
 
 ### Module boundaries
 
@@ -543,9 +549,10 @@ describes implementation phases; this list tracks the remaining decisions.
 Current priority: **10 - MVP 1 implementation (core workflows implemented)**.
 Inventory editing, backup/restore, and selling posts are implemented; verify
 publishing permission and deployment separately before releasing public data.
-The next implementation slice is F2: expand the public CSV's embedded
-printings without guessing identities. See the MVP 1 feature tracker and
-the implementation handoff below.
+F2 expanded the public CSV's embedded printings without guessing identities;
+the implementation is verified and uses direct commit to `main` as its
+completion point. F7 is the next workstream; see the MVP 1 feature tracker
+and the handoff below.
 
 | Priority | Topic | Status | Decision or next step |
 | --- | --- | --- | --- |
@@ -559,7 +566,7 @@ the implementation handoff below.
 | 8 | Prices for selling posts | Decided | Include optional seller-entered individual prices in MVP 1; omit the price when none is supplied. Automated percentage or fixed-bundle discounts, live price tracking, and a marketplace are not part of MVP 1. Sellers may describe bulk offers in notes. |
 | 9 | Selling-post behavior | Decided | Facebook groups are the primary formatting target, not an integration. The editor supports owned or unowned cards, independent quantities, editable output, and one editable locally saved default template. Include an explicit Save action and local post history; generation and copying do not save automatically or prove publication. The template includes title, card name/ID, set/variant, quantity, optional individual prices, payment, shipping, and notes. Post actions must not change inventory. Listing statuses and analytics are deferred. |
 | 10 | MVP 1 implementation | In progress | The foundation and first catalog/inventory slice are implemented, including automatic public CSV loading when no saved catalog exists, explicit refresh in a collapsible section, responsive filters below search on mobile, and card details from catalog and inventory. Details also show supplied card text, Trigger, and applicable stats, with text ahead of artwork on mobile. Full inventory editing and confirmed removal, backup/restore, and the independent selling-post editor/template/history are implemented. Publishing permission and deployment remain separate verification work. |
-| 11 | Embedded public catalog variants | In discussion | The public CSV has 3,031 unique card-ID rows; every row contains a `variants` field, but the importer currently reads only the top-level row and does not expand that field. F2 is the next handoff; preserve source distinctions and stable IDs, and do not guess from artwork. No public deployment or publishing permission is implied. |
+| 11 | Embedded public catalog variants | Decided | F2 is implemented and verified: 3,031 top-level IDs expand to 5,256 distinct printings; all 3,031 legacy top-level IDs and aliases for previously unknown/flat base entries are preserved. Base/parallel/reprint identities and distinct source set relationships are preserved; image-only data is never a printing identity. Refresh and failed imports preserve saved catalogs and inventory; owned and explicitly unknown rows are not mutated. Direct commit to `main` is the completion point; no public deployment or publishing permission is implied. |
 
 Status values: `Not started`, `In discussion`, `Decided`, or `Deferred`.
 If a topic changes priority, update the table and the current-priority line.
@@ -810,11 +817,11 @@ remains a separate historical/data reference and has not been modified;
 
 | Area | Current implementation |
 | --- | --- |
-| Public catalog | `public/catalog/one-piece.csv` is copied to the build as a static asset, not bundled in JavaScript. When no saved catalog exists, the app automatically fetches and saves it in the browser. A saved catalog is reused on reload; **Refresh public catalog** explicitly fetches it again. The public source is labeled `public:one-piece.csv`. No deployment or permission to publish the data/images is implied or verified. |
-| Local CSV import | Imports a scraper CSV or separate series files. Validates the whole file before applying it, merges with the existing catalog, and retains the previous catalog and inventory on failure. Reimporting the same filename refreshes matching series while retaining other series. The scraper's current-page CSV is supported; its bulk JSON is not imported because it consolidates variants under base IDs. |
+| Public catalog | `public/catalog/one-piece.csv` is copied to the build as a static asset, not bundled in JavaScript. Its 3,031 top-level IDs expand to 5,256 distinct printings. When no saved catalog exists, the app automatically fetches and saves it in the browser. A saved catalog is reused on reload; **Refresh public catalog** explicitly fetches it again and preserves inventory and existing printing identities. The public source is labeled `public:one-piece.csv`. No deployment or permission to publish the data/images is implied or verified. |
+| Local CSV import | Imports a scraper CSV or separate series files. Validates the whole file before applying it, merges with the existing catalog, and retains the previous catalog and inventory on failure. Expands embedded source variants and also supports one row per printing. Reimporting the same filename refreshes matching series while retaining other series. The scraper's current-page CSV is supported; its bulk JSON is not imported because it consolidates variants under base IDs. |
 | Catalog browsing | Name/card ID search and set/variant filters operate on the full saved catalog. The grid initially shows 48 results, with **Show more cards** to load additional results; search and filters reset that limit. Card tiles show name, ID, set, variant, matching owned badges, an optional image with a placeholder fallback, **Details**, and a separate **Add**. Structured set data is displayed as readable names, not raw JSON. |
 | Card details | Open from catalog or inventory tiles without adding anything. A centered desktop dialog (up to 800px wide) and full-screen mobile panel show larger artwork when available, known card/set/variant data, owned copies and tracked rows, and other catalog printings for the same game and card ID. The panel offers **Add to inventory** separately; **Close** stays visible while scrolling, and closing or pressing Escape restores focus without resetting search or filters. Direct card URLs are not implemented. |
-| Printing selection | Catalog cards require confirmation of the exact printing or an explicit unknown choice. Source variants remain distinct; an image alone never establishes identity. Raw structured set data is preserved separately, and a matching variant/image can identify the relevant set. Manual entries receive their own stable IDs. |
+| Printing selection | Catalog cards require confirmation of the exact printing or an explicit unknown choice. Source variants remain distinct; an image alone never establishes identity. Raw structured set data is preserved separately, and a matching variant/image can identify the relevant set. All 3,031 legacy top-level IDs and aliases for previously unknown/flat base entries are preserved; manual entries receive their own stable IDs. |
 | Inventory | Add from the catalog or via manual entry in a centered desktop dialog (up to 640px) or full-screen mobile panel; **Close** and the primary action stay visible while scrolling. Manual entry continues in the same dialog. Closing, Escape, or saving restores focus to the opener without resetting browsing state; closing discards unsaved fields. Record positive quantity and optional language, condition, finish/variant, storage location, and notes. If the same printing and tracked details match an existing row, choose to increase it or create a separate row. Owned rows persist in IndexedDB, can be searched and filtered, and show total copies and distinct printings. Edit rows from inventory tiles or card details; removal requires explicit confirmation, and failed writes retain existing data. |
 | Inventory backup/restore | Export inventory to versioned JSON and view the last export in **My Inventory**. Import validates the entire backup before displaying an add/unchanged/conflict/removal preview. Merge is the default; conflicts offer keep current, use imported, or edit manually without summing quantities. Replacement requires confirmation. Custom and explicitly unknown printing data is retained; catalog and post history are not part of this backup. |
 | Selling posts | The **Selling posts** workspace selects multiple catalog cards whether owned or not, with independent positive quantities and optional seller-entered individual prices. Edit title, card fields, payment, shipping, notes, and the generated plain text before copying. The one editable default template is saved locally only on request; generated posts enter local history only through explicit **Save post**. View, reopen, copy, and delete saved posts without modifying inventory or catalog. The app does not publish or track outcomes. |
@@ -827,58 +834,60 @@ is implied or verified.
 
 ### Next action and implementation handoff
 
-- **Start next:** F2, embedded public CSV printing expansion. It is ready;
-  it does not require publishing permission or a backend.
-- **Ready in parallel:** F7's rights/hosting investigation can proceed
-  separately if the owner wants to start it, but public release remains
-  blocked pending permission and deployment verification. Do not assign
-  concurrent edits to the public CSV or catalog publishing setup; coordinate
-  those shared areas first. F2 can stay in a single implementation chat.
-- **Planning lead / README owner:** this planning chat. Implementation lead:
-  none assigned yet; start a separate implementation chat for F2. Use a single
-  implementation chat unless further independent work is agreed.
-- **Branch / worktree:** none detected in this folder. If a branch workflow
-  is adopted, the lead should report its branch and merge status; otherwise
-  agree on a completion point before marking features `Done`. The owner is
-  considering `git init`; it is optional for F2 and is not a completion
-  workflow by itself. If adopted, establish an initial commit and agree on
-  the branch/merge process before using merge status for `Done`.
+- **Start next:** F7, public release readiness; no public publishing was
+  performed. First verify permission for catalog data and artwork, and decide
+  whether GitHub Pages is the target. Local MVP work has no implementation
+  blockers. F2 is implemented, verified and uses direct commit to `main` as
+  its completion point.
+- **Ready in parallel:** F7 rights/hosting investigation can proceed as a
+  separate workstream from any further local review; only publishing the data
+  and artwork depends on permission. Do not assign concurrent edits to the
+  public CSV or catalog publishing setup; coordinate shared areas first.
+- **Planning lead / README owner:** this planning chat. F2 implementation
+  lead: `Expand catalog printings` (`59478566-cb9e-4831-942b-82d59823a8b7`).
+  No F7 lead is assigned; a fresh chat is reasonable for rights/hosting
+  investigation, and the existing lead can be reused if F2 follow-up is needed.
+- **Assignment and reporting:** planning coordinates assignments and owns
+  the README; implementation reports back. This chat does not automatically
+  receive results from a separate implementation chat; relay its summary when
+  it finishes. The implementation lead can own small work or delegate
+  independent work when it can track and review results; no extra lead is
+  needed merely to create a hierarchy.
+- **Branch / worktree:** `main` is the baseline (`a2951f4` before F2); no
+  remote is configured. Use feature branches and PRs for substantial future
+  changes, then merge to `main`; small fixes and README-only updates may
+  commit directly. F2 is the explicitly agreed direct-commit exception:
+  `src/App.test.tsx`, `src/App.tsx`, `src/catalog.test.ts`, `src/catalog.ts`,
+  `src/model.ts`, and `tests/inventory.spec.ts`. A remote is needed for
+  GitHub PRs.
 - **Shared interfaces:** retain the `Printing` model, stable internal IDs
   (including existing owned IDs), inventory isolation, and the CSV import
   failure contract. No backend or accounts; do not expand MVP 1 scope.
 
-Ready-to-paste handoff:
+Ready-to-paste handoff for F7 (investigation only):
 
-> Read `README.md` in `tcg-app`. Implement MVP 1 feature F2: expand the
-> scraper's embedded `variants` array in `public/catalog/one-piece.csv` into
-> distinct catalog printings where the source supplies the identity, set and
-> image relationships. The file currently has 3,031 distinct top-level card
-> IDs and 3,031 rows with a `variants` field; the importer currently reads
-> only the top-level row. It must support one row per printing as before;
-> preserve distinct base/parallel/alternate/promo/reprint identities when
-> known, never infer a printing from an image alone, and never mutate owned
-> inventory. Keep existing stable internal IDs for previously saved/owned
-> printings and the importer's failed-file behavior; handle already saved
-> catalogs without erasing them. Investigate legacy IDs and refresh behavior
-> before choosing a compatibility approach. Use `src/catalog.ts`,
-> `src/model.ts` if needed, and focused tests in `src/catalog.test.ts` and
-> `src/App.test.tsx`; add a browser test in `tests/` if needed to verify a
-> real public-load/refresh flow. Do not edit the README; return changes,
-> verification, blockers and branch/merge status to the planning chat.
-> Run `npm run lint`, `npm run type-check`, `npm run build`, `npm test`, and
-> `npm run test:browser`. No public publishing is required for F2; F7's
-> rights/hosting decision is separate. Do not implement MVP 2 features.
+> Read `README.md` in `tcg-app`. Investigate MVP 1 F7 public release readiness;
+> F2 is implemented and verified, using a direct commit to `main` as its
+> completion point; no remote is configured. Verify permission to publish the
+> catalog data and artwork separately; do not assume either is licensed, do not publish, and
+> do not download or distribute artwork without authorization. GitHub Pages
+> is recommended, not confirmed; inspect `vite.config.ts`, `package.json`,
+> `public/catalog/one-piece.csv`, and `.github/`, and report what hosting
+> setup is present or missing. Separate rights, deployment configuration,
+> and live verification; report evidence, blockers and the next action
+> without changing the README or publishing. No backend/accounts or MVP 2.
 
 ### Discussion log
 
 | Date | Summary / decision | Impact |
 | --- | --- | --- |
 | 2026-12-21 | Adopted the planning workflow for MVP 1 using the existing README. Confirmed F2's embedded-variant gap and separated F7 public release readiness; no branch workflow was detected. | Added stable feature IDs, a next-action handoff, and an explicit completion-point open question. |
+| 2026-12-21 | F2 implementation lead `Expand catalog printings` reported expansion to 5,256 distinct printings; preserved 3,031 legacy top-level IDs and aliases for previously unknown/flat base entries. Lint, type-check, build, 74 unit/component tests, 20 Chromium tests and `git diff --check` passed. | F2 was implemented and verified, not yet committed or merged at the time of the report; Git now exists on `main` at `a2951f4`, no remote/PR. F7 remains the next workstream and is blocked for public release. |
+| 2026-12-21 | Clarified that the planning chat coordinates assignments and that completed implementation awaiting review is `Ready for review`. | F2 moved to `Ready for review` at that point; the `Done` completion point was subsequently agreed. Separate-chat results must be relayed if automatic reporting is unavailable. |
+| 2026-12-21 | Agreed: use feature branches and PRs for substantial future changes; small fixes and README-only updates may commit directly to `main`. F2 is an explicitly agreed direct-commit exception. | `Done` means verified and merged to `main` for PR work, or verified and committed to `main` for an explicitly chosen direct route. F2 is `Done` after its direct commit; no remote is configured. |
 
-Open question: for this folder, should feature completion be tracked as
-implemented and verified in the working folder (no Git workflow), or will a
-branch/merge workflow be adopted? The owner is considering `git init`; F2
-does not need to wait for that decision.
+Open question: when GitHub PRs are wanted, which remote should be configured?
+F7 investigation does not need to wait for that decision.
 
 ### Local development and verification
 
@@ -894,16 +903,19 @@ does not need to wait for that decision.
   viewport behavior, including centered desktop details, full-screen mobile
   details, and persistent Close and inventory-entry actions when scrolling.
 
-Planning review on 2026-12-21: lint, type-check, build, all 67 unit/component
-tests, and all 19 Chromium tests passed. These checks do not verify permission
-to publish data/artwork, a deployed site, or the embedded-variant gap above.
+Planning review on 2026-12-21: initial lint, type-check, build, 67
+unit/component tests and 19 Chromium tests passed. After F2, the implementation
+lead reported lint, type-check, build, 74 unit/component tests, 20 Chromium
+tests (including real public load/refresh), and `git diff --check` passed.
+These checks do not verify permission to publish data/artwork or a deployed site.
 
 Catalog import expects `cardId` and/or `name`; it recognizes scraper fields
 `cardset` and `image`, and optional `setId`, `sourceVariantId`/`variantId`,
 and `variant`/`variantLabel`. The scraper's `variants` array in a CSV column
-is not expanded by the importer yet (F2); a row for each distinct printing is
-the current supported fallback, not a guarantee that public CSV variants are
-fully represented.
+is expanded by the importer (F2); a row for each distinct printing is also
+supported. The public CSV expands 3,031 top-level IDs to 5,256 distinct
+printings, retaining existing identities and aliases without inferring a
+printing from an image alone.
 Multiple files add to the local catalog; a failed file leaves the previous
 catalog and inventory unchanged. When no source variant is supplied, ambiguous
 records are visibly unknown; an image is never the sole proof of a printing.

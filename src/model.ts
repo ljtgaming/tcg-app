@@ -28,6 +28,7 @@ export type Printing = {
   known: boolean;
   origin: 'catalog' | 'manual';
   sourceFiles?: string[];
+  legacyIds?: string[];
 };
 
 export type InventoryRow = {
@@ -74,7 +75,7 @@ function setEntries(value: unknown): SetEntry[] {
   if (Array.isArray(value)) return value.flatMap(setEntries);
   if (!value || typeof value !== 'object') return [];
   const entry = value as SetEntry;
-  if (typeof entry.name !== 'string' || !entry.name.trim()) return [];
+  if ((typeof entry.name !== 'string' || !entry.name.trim()) && typeof entry.setId !== 'string' && typeof entry.id !== 'string') return [];
   return [entry];
 }
 
@@ -136,9 +137,15 @@ export function matchingDetails(left: TrackedDetails, right: TrackedDetails): bo
     .every((key) => (left[key] || '') === (right[key] || ''));
 }
 
+export function samePrinting(left: Printing, right: Printing): boolean {
+  return left.gameId === right.gameId && left.origin === right.origin
+    && left.id.startsWith('unknown:') === right.id.startsWith('unknown:')
+    && (left.id === right.id || Boolean(left.legacyIds?.includes(right.id) || right.legacyIds?.includes(left.id)));
+}
+
 export function addToInventory(rows: InventoryRow[], printing: Printing, quantity: number, details: TrackedDetails, existingId?: string, separate = false): InventoryRow[] {
   if (!positiveQuantity(quantity)) throw new Error('Quantity must be a positive whole number.');
-  const matches = rows.filter((row) => row.printing.id === printing.id && matchingDetails(row, details));
+  const matches = rows.filter((row) => samePrinting(row.printing, printing) && matchingDetails(row, details));
   if (existingId) {
     const existing = matches.find((row) => row.id === existingId);
     if (!existing) throw new Error('The selected inventory row no longer matches.');
@@ -177,15 +184,15 @@ export function unknownPrintingId(printing: Printing): string {
 
 export function printingInventory(rows: InventoryRow[], printing: Printing): InventoryRow[] {
   const unknownId = printing.origin === 'catalog' && !printing.id.startsWith('unknown:') ? unknownPrintingId(printing) : undefined;
-  return rows.filter((row) => row.printing.id === printing.id || (unknownId !== undefined && row.printing.id === unknownId));
+  return rows.filter((row) => samePrinting(row.printing, printing) || (unknownId !== undefined && (row.printing.id === unknownId || Boolean(printing.legacyIds?.includes(row.printing.id) && row.printing.id.startsWith('unknown:')))));
 }
 
 export function relatedPrintings(catalog: Catalog | undefined, printing: Printing): Printing[] {
   if (printing.origin !== 'catalog' || !printing.cardId) return [];
   const cardId = printing.cardId.toLowerCase();
   return (catalog?.printings || []).filter((other) =>
-    other.gameId === printing.gameId && other.cardId?.toLowerCase() === cardId && other.id !== printing.id
-    && (printing.id.startsWith('unknown:') ? unknownPrintingId(other) !== printing.id : true));
+    other.gameId === printing.gameId && other.cardId?.toLowerCase() === cardId && !samePrinting(other, printing)
+    && (printing.id.startsWith('unknown:') ? unknownPrintingId(other) !== printing.id && !other.legacyIds?.includes(printing.id) : true));
 }
 
 export function printingLabel(printing: Printing): string {
