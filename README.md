@@ -49,17 +49,16 @@ The older topic-status table below uses separate planning labels.
 | --- | --- | --- | --- | --- | --- |
 | F1 | Foundation and responsive shell | P0 | In progress | - | React/TypeScript/Vite, local-only app, navigation and accessible recovery states. Lint, type-check and build passed; mobile/desktop browser checks passed. |
 | F2 | Catalog search, import/refresh and exact printing selection | P0 | Done | F1 | Name/ID search, stable distinct printings and explicit unknown fallback; failed imports preserve saved catalog and inventory. Embedded variants expanded to 5,256 distinct printings from 3,031 top-level IDs; all 3,031 legacy IDs and aliases for previously unknown/flat base entries are preserved. 74 unit/component and 20 Chromium tests passed, including real public load/refresh; lint, type-check, build and `git diff --check` passed. Direct commit to `main` is the agreed completion point; no PR or merge is required. |
-| F3 | Inventory and manual entry | P0 | In progress | F1; F2 for catalog-backed add | Positive quantities, manual/custom entries, edit/remove, duplicate choices and IndexedDB reload persistence; storage failures surface. Unit/component and browser checks passed. |
+| F3 | Inventory and manual entry | P0 | Ready for review | F1; F2 for catalog-backed add | Positive quantities, manual/custom entries, edit/remove, duplicate choices and IndexedDB reload persistence; storage failures surface without stale success, preserve the draft and leave stored data unchanged. Lint, type-check, build, 76 unit/component tests (including two feedback regressions), 20 Chromium tests and `git diff --check` passed. Small feedback fix committed directly to `main`. |
 | F4 | Inventory browsing, filters and card details | P0 | In progress | F2, F3 | Owned search and set/condition/language/variant/location filters; detail from catalog or inventory, known text/Trigger/stats, and no implicit add. Unit/component and browser checks passed. |
 | F5 | Inventory backup and restore | P0 | In progress | F3 | Versioned JSON, full validation, preview/conflict handling, confirmed replacement, custom/unknown preservation, last export and recovery guidance. Unit/component and browser checks passed. |
 | F6 | Independent selling-post editor and local history | P0 | In progress | F1; F2 for catalog selection | Owned/unowned cards, independent quantities, optional prices, editable template/text, explicit save/history, and no inventory/catalog mutation. Unit/component and browser checks passed. |
 | F7 | Public release readiness | P0 | Blocked | F1; F2 for complete catalog data | Verify publishing rights for catalog data and artwork; configure the GitHub Pages build/deploy if used, and verify the deployed app and public catalog. Hosting is recommended, not confirmed; publication permission and deployment are unverified. |
 
-F2 is implemented and verified; F7 is the remaining workstream and is
-blocked for public publication by unverified permission and deployment, not
-for local MVP work. F1-F6 are implemented; F2 is `Done` under the direct
-commit exception, and the other implemented features retain their existing
-statuses pending separate review. No MVP 2 ideas are promoted here.
+F2 is `Done` under the direct-commit exception; F3 is `Ready for review`.
+F4-F6 are implemented and retain their existing statuses pending separate
+review. F7 is blocked for public publication by unverified permission and
+deployment, not for local MVP work. No MVP 2 ideas are promoted here.
 
 ### Module boundaries
 
@@ -834,19 +833,18 @@ is implied or verified.
 
 ### Next action and implementation handoff
 
-- **Start next:** F7, public release readiness; no public publishing was
-  performed. First verify permission for catalog data and artwork, and decide
-  whether GitHub Pages is the target. Local MVP work has no implementation
-  blockers. F2 is implemented, verified and uses direct commit to `main` as
-  its completion point.
+- **Start next:** F4, review inventory browsing, filters and card details.
+  F3's feedback fix is verified and committed; F3 is `Ready for review`.
+  F4 is already implemented: verify the README criteria and report gaps
+  rather than rebuilding it. F7 remains separate public release work.
 - **Ready in parallel:** F7 rights/hosting investigation can proceed as a
   separate workstream from any further local review; only publishing the data
   and artwork depends on permission. Do not assign concurrent edits to the
   public CSV or catalog publishing setup; coordinate shared areas first.
 - **Planning lead / README owner:** this planning chat. F2 implementation
   lead: `Expand catalog printings` (`59478566-cb9e-4831-942b-82d59823a8b7`).
-  No F7 lead is assigned; a fresh chat is reasonable for rights/hosting
-  investigation, and the existing lead can be reused if F2 follow-up is needed.
+  No F4 or F7 lead is assigned; F4 can be reviewed here without a new chat.
+  A fresh lead is reasonable for F7 rights/hosting investigation.
 - **Assignment and reporting:** planning coordinates assignments and owns
   the README; implementation reports back. This chat does not automatically
   receive results from a separate implementation chat; relay its summary when
@@ -863,6 +861,23 @@ is implied or verified.
 - **Shared interfaces:** retain the `Printing` model, stable internal IDs
   (including existing owned IDs), inventory isolation, and the CSV import
   failure contract. No backend or accounts; do not expand MVP 1 scope.
+
+Ready-to-paste prompt for F4 (review only):
+
+> Review MVP 1 F4 (inventory browsing, filters and card details) against
+> `README.md` in `tcg-app`. It is already implemented; do not rebuild it.
+> F2 is Done and F3 is Ready for review; F4 depends on both. Verify owned
+> search and filters (set, condition, language, variant and location), total
+> copies and distinct printings, and that opening details from catalog or
+> inventory never adds anything. Verify distinct related printings and owned
+> rows; card text/Effect, Trigger and type-appropriate stats; missing versus
+> explicitly absent data; color names and the split swatch; and the mobile
+> text-before-artwork layout. Check the 375px and desktop layouts, Close
+> visibility while scrolling, focus restoration and preserved browsing state.
+> Inspect `src/App.tsx`, `src/App.test.tsx`, `src/catalog.test.ts`, and
+> `tests/inventory.spec.ts`; run the relevant tests and report what passed,
+> any gaps and whether F4 is Ready for review. Do not edit the README;
+> report back to planning.
 
 Ready-to-paste handoff for F7 (investigation only):
 
@@ -885,6 +900,7 @@ Ready-to-paste handoff for F7 (investigation only):
 | 2026-12-21 | F2 implementation lead `Expand catalog printings` reported expansion to 5,256 distinct printings; preserved 3,031 legacy top-level IDs and aliases for previously unknown/flat base entries. Lint, type-check, build, 74 unit/component tests, 20 Chromium tests and `git diff --check` passed. | F2 was implemented and verified, not yet committed or merged at the time of the report; Git now exists on `main` at `a2951f4`, no remote/PR. F7 remains the next workstream and is blocked for public release. |
 | 2026-12-21 | Clarified that the planning chat coordinates assignments and that completed implementation awaiting review is `Ready for review`. | F2 moved to `Ready for review` at that point; the `Done` completion point was subsequently agreed. Separate-chat results must be relayed if automatic reporting is unavailable. |
 | 2026-12-21 | Agreed: use feature branches and PRs for substantial future changes; small fixes and README-only updates may commit directly to `main`. F2 is an explicitly agreed direct-commit exception. | `Done` means verified and merged to `main` for PR work, or verified and committed to `main` for an explicitly chosen direct route. F2 is `Done` after its direct commit; no remote is configured. |
+| 2026-12-21 | Fixed F3's stale inventory-success feedback after a failed edit. New inventory operations clear only prior inventory success; failed saves preserve errors, drafts and stored data, and retry succeeds. | Two regression tests passed; lint, type-check, build, 76 unit/component tests, 20 Chromium tests and `git diff --check` passed. The fix was uncommitted when reported and is a small direct commit to `main`; F3 is `Ready for review`. F4 is the next review. |
 
 Open question: when GitHub PRs are wanted, which remote should be configured?
 F7 investigation does not need to wait for that decision.
@@ -907,6 +923,8 @@ Planning review on 2026-12-21: initial lint, type-check, build, 67
 unit/component tests and 19 Chromium tests passed. After F2, the implementation
 lead reported lint, type-check, build, 74 unit/component tests, 20 Chromium
 tests (including real public load/refresh), and `git diff --check` passed.
+After the F3 feedback fix, lint, type-check, build, 76 unit/component tests
+(including two regressions), 20 Chromium tests and `git diff --check` passed.
 These checks do not verify permission to publish data/artwork or a deployed site.
 
 Catalog import expects `cardId` and/or `name`; it recognizes scraper fields

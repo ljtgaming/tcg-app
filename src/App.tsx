@@ -15,6 +15,7 @@ const publicCatalogFile = 'one-piece.csv';
 const publicCatalogSource = `public:${publicCatalogFile}`;
 const publicCatalogUrl = `${import.meta.env.BASE_URL}catalog/${publicCatalogFile}`;
 const pageSize = 48;
+const inventorySaveMessage = 'Saved to inventory on this browser.';
 
 function Icon({ name }: { name: 'catalog' | 'inventory' | 'posts' | 'plus' | 'search' | 'filter' | 'card' | 'upload' | 'close' }) {
   const paths = {
@@ -432,11 +433,16 @@ function App() {
     finally { setImporting(false); }
   }
 
+  function clearInventoryFeedback() {
+    setMessage((current) => current === inventorySaveMessage ? '' : current);
+  }
+
   async function persist(rows: InventoryRow[]) {
+    clearInventoryFeedback();
     if (!inventoryReady) throw new Error('Inventory could not be read. Reload or check browser storage before changing inventory so existing data is not overwritten.');
     await saveInventory(rows);
     setInventory(rows);
-    setMessage('Saved to inventory on this browser.'); setStorageError('');
+    setMessage(inventorySaveMessage); setStorageError('');
   }
 
   async function save(rows: InventoryRow[]) {
@@ -494,6 +500,7 @@ function App() {
   }
 
   function addPrinting(printing: Printing, trigger?: HTMLButtonElement) {
+    clearInventoryFeedback();
     entryTrigger.current = trigger || detailTrigger.current;
     entryScroll.current = window.scrollY;
     detailTrigger.current = null;
@@ -501,6 +508,7 @@ function App() {
   }
 
   function openManual(trigger: HTMLButtonElement) {
+    clearInventoryFeedback();
     entryTrigger.current = trigger;
     entryScroll.current = window.scrollY;
     setManual(true); setSelected(undefined);
@@ -509,6 +517,7 @@ function App() {
   function closeEntry() { setSelected(undefined); setManual(false); }
 
   function openEdit(row: InventoryRow, trigger: HTMLButtonElement, removing = false) {
+    clearInventoryFeedback();
     editTrigger.current = trigger;
     editScroll.current = window.scrollY;
     editInDetail.current = Boolean(detail);

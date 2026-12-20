@@ -115,6 +115,84 @@ describe('first inventory flow', () => {
     write.mockRestore();
   });
 
+  it('clears prior inventory success when a new edit starts and preserves a failed draft for retry', async () => {
+    const user = userEvent.setup();
+    const printing = { id: 'manual:stable', gameId: 'one-piece', name: 'Feedback card', known: false, origin: 'manual' as const };
+    await saveInventory([{ id: 'first', printing, quantity: 2 }]);
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: 'My Inventory (2)' }, { timeout: 5000 }));
+    const edit = screen.getByRole('button', { name: 'Edit Feedback card inventory row' });
+    await user.click(edit);
+    await user.clear(screen.getByLabelText('Quantity'));
+    await user.type(screen.getByLabelText('Quantity'), '3');
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await screen.findByText('Saved to inventory on this browser.');
+    expect((await readInventory())[0].quantity).toBe(3);
+
+    await user.click(edit);
+    expect(screen.queryByText('Saved to inventory on this browser.')).not.toBeInTheDocument();
+    await user.clear(screen.getByLabelText('Quantity'));
+    await user.type(screen.getByLabelText('Quantity'), '5');
+    await user.type(screen.getByLabelText('Notes'), 'Unsaved draft');
+    const write = vi.spyOn(storage, 'saveInventory').mockRejectedValueOnce(new Error('Storage quota exceeded.'));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    const dialog = screen.getByRole('dialog');
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Storage quota exceeded.');
+    expect(within(dialog).getByLabelText('Quantity')).toHaveValue(5);
+    expect(within(dialog).getByLabelText('Notes')).toHaveValue('Unsaved draft');
+    expect(screen.queryByText('Saved to inventory on this browser.')).not.toBeInTheDocument();
+    expect((await readInventory())[0]).toMatchObject({ quantity: 3 });
+    expect((await readInventory())[0].notes).toBeUndefined();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByText('Saved to inventory on this browser.')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'My Inventory (3)' })).toBeInTheDocument();
+    await user.click(edit);
+    expect(within(screen.getByRole('dialog')).getByLabelText('Quantity')).toHaveValue(3);
+    expect(within(screen.getByRole('dialog')).getByLabelText('Notes')).toHaveValue('');
+
+    await user.clear(screen.getByLabelText('Quantity'));
+    await user.type(screen.getByLabelText('Quantity'), '5');
+    await user.type(screen.getByLabelText('Notes'), 'Retry draft');
+    write.mockRejectedValueOnce(new Error('Still unable to save.'));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    expect(await within(screen.getByRole('dialog')).findByRole('alert')).toHaveTextContent('Still unable to save.');
+    expect(screen.getByLabelText('Quantity')).toHaveValue(5);
+    expect(screen.getByLabelText('Notes')).toHaveValue('Retry draft');
+    expect((await readInventory())[0].quantity).toBe(3);
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await screen.findByText('Saved to inventory on this browser.');
+    expect((await readInventory())[0]).toMatchObject({ quantity: 5, notes: 'Retry draft' });
+    write.mockRestore();
+  });
+
+  it('clears inventory success on manual and catalog entry without clearing catalog feedback', async () => {
+    const user = userEvent.setup();
+    const printing = { id: 'manual:stable', gameId: 'one-piece', name: 'Feedback card', known: false, origin: 'manual' as const };
+    await saveInventory([{ id: 'first', printing, quantity: 2 }]);
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: 'My Inventory (2)' }, { timeout: 5000 }));
+    await user.click(screen.getByRole('button', { name: 'Edit Feedback card inventory row' }));
+    await user.click(screen.getByRole('button', { name: 'Save changes' }));
+    await screen.findByText('Saved to inventory on this browser.');
+    await user.click(screen.getByRole('button', { name: 'Manual entry' }));
+    expect(screen.queryByText('Saved to inventory on this browser.')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+
+    await user.click(screen.getByRole('button', { name: 'Catalog' }));
+    fireEvent.change(screen.getByLabelText('Import catalog CSV'), { target: { files: [new File([fixture], 'series.csv', { type: 'text/csv' })] } });
+    await screen.findByText('Imported 4 printing(s) from series.csv. Existing inventory was not changed.');
+    await user.click(screen.getByRole('button', { name: 'Add Monkey.D.Luffy Variant p1' }));
+    expect(screen.queryByText('Saved to inventory on this browser.')).not.toBeInTheDocument();
+    expect(screen.getByText('Imported 4 printing(s) from series.csv. Existing inventory was not changed.')).toBeInTheDocument();
+    await user.click(screen.getByRole('radio', { name: 'Confirm this exact printing' }));
+    await user.click(screen.getByRole('button', { name: 'Save to inventory' }));
+    await screen.findByText('Saved to inventory on this browser.');
+    await user.click(screen.getByRole('button', { name: 'Add Monkey.D.Luffy Variant p1' }));
+    expect(screen.queryByText('Saved to inventory on this browser.')).not.toBeInTheDocument();
+  });
+
   it('opens edit and confirmation from owned details and restores the detail trigger', async () => {
     const user = userEvent.setup();
     const printing = { id: 'manual:stable', gameId: 'one-piece', name: 'Detail card', known: false, origin: 'manual' as const };
