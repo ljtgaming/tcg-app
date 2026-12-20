@@ -1,0 +1,7 @@
+.inventory-remove { background: transparent; color: #ffb2ad; border-color: #a65d67; }
+.inventory-remove:hover:not(:disabled) { background: #39242d; color: #ffd3cf; }
+.inventory-row-actions { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .65rem; }
+.inventory-row-actions button { flex: 1; font-size: .8rem; padding: .4rem .6rem; }
+.inventory-edit-footer { display: flex; flex-wrap: wrap; gap: .6rem; }
+.inventory-edit-footer button { flex: 1; width: auto; }
+@media (max-width: 480px) { .sidebar nav button svg { display: none; } }

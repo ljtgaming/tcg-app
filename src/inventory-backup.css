@@ -1,0 +1,26 @@
+.inventory-backup { min-width: 0; margin-bottom: 1.3rem; }
+.inventory-backup h2, .inventory-backup h3 { margin-bottom: .5rem; }
+.inventory-backup p { margin: .4rem 0; }
+.inventory-backup-hint { color: var(--muted, #a0aec3); font-size: .85rem; overflow-wrap: anywhere; }
+.inventory-backup time { overflow-wrap: anywhere; }
+.inventory-backup-actions { display: flex; flex-wrap: wrap; gap: .7rem; align-items: center; margin-top: .8rem; }
+.inventory-backup-actions button { flex: 1 1 210px; }
+.inventory-backup-file { display: grid; gap: .3rem; flex: 1 1 240px; min-width: 0; }
+.inventory-backup-file button { width: 100%; }
+.inventory-backup fieldset { min-width: 0; margin: .8rem 0; border: 1px solid var(--border, #2a3b52); border-radius: .4rem; padding: .5rem .7rem; }
+.inventory-backup legend { padding: 0 .25rem; font-weight: 700; }
+.inventory-backup fieldset label, .inventory-backup-confirm { display: flex; align-items: center; gap: .45rem; min-height: 44px; }
+.inventory-backup input[type='radio'], .inventory-backup input[type='checkbox'] { flex: none; width: 19px; height: 19px; accent-color: var(--accent, #79a8ff); }
+.inventory-backup-preview { margin-top: 1rem; padding-top: .75rem; border-top: 1px solid var(--border, #2a3b52); }
+.inventory-backup-counts { font-weight: 700; }
+.inventory-backup-items { list-style: none; padding: 0; margin: .6rem 0; }
+.inventory-backup-items > li { padding: .65rem; border: 1px solid var(--border, #2a3b52); border-radius: .4rem; margin: .45rem 0; overflow-wrap: anywhere; }
+.inventory-backup-items > li > span { display: block; color: var(--muted, #a0aec3); font-size: .85rem; }
+.inventory-backup-comparison span { color: var(--accent, #79a8ff); font-weight: 700; }
+.inventory-backup-conflict summary { min-height: 44px; padding: .5rem 0; cursor: pointer; }
+.inventory-backup-differences div { margin: .35rem 0; }
+.inventory-backup-differences dt { font-weight: 700; }
+.inventory-backup-differences dd { margin: 0; color: var(--muted, #a0aec3); }
+.inventory-backup-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: .6rem; }
+.inventory-backup-fields label { min-width: 0; }
+.inventory-backup-fields p { grid-column: 1 / -1; }

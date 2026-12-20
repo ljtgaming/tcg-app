@@ -1,0 +1,363 @@
+import { expect, test } from '@playwright/test';
+
+test.beforeEach(async ({ page }) => {
+  await page.route('**/catalog/one-piece.csv', (route) => route.fulfill({ status: 404 }));
+  await page.route('https://asia-en.onepiece-cardgame.com/**', (route) => route.abort());
+});
+
+for (const viewport of [{ width: 375, height: 600 }, { width: 1280, height: 800 }]) {
+  test(`inventory row editing and confirmed removal preserve browsing at ${viewport.width}px`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.goto('/');
+    await expect(page.getByText('No catalog loaded')).toBeVisible();
+    await page.getByRole('button', { name: 'Manual entry' }).click();
+    await page.getByLabel('Custom card name').fill('Editable card');
+    await page.getByRole('button', { name: 'Continue to quantity' }).click();
+    await page.getByLabel('Quantity').fill('2');
+    await page.getByLabel('Storage location').fill('Binder');
+    await page.getByRole('button', { name: 'Save to inventory' }).click();
+    await page.getByRole('button', { name: 'My Inventory (2)' }).click();
+    const search = page.getByRole('searchbox', { name: 'Search owned cards' });
+    await search.fill('Editable');
+    const edit = page.getByRole('button', { name: 'Edit Editable card inventory row' });
+    await expect(page.getByRole('article').getByText('Edit', { exact: true })).toBeVisible();
+    await expect(page.getByRole('article').getByText('Remove', { exact: true })).toBeVisible();
+    await edit.click();
+    const dialog = page.getByRole('dialog', { name: 'Edit Editable card' });
+    await expect(dialog.getByRole('heading', { name: 'Edit Editable card' })).toBeFocused();
+    await expect(dialog.getByRole('button', { name: 'Close' })).toBeInViewport();
+    await expect(dialog.getByRole('button', { name: 'Save changes' })).toBeInViewport();
+    await dialog.getByLabel('Quantity').fill('0');
+    await dialog.getByRole('button', { name: 'Save changes' }).click();
+    await expect(dialog.getByRole('alert')).toHaveText('Quantity must be a positive whole number.');
+    await dialog.getByLabel('Quantity').fill('4');
+    await dialog.getByLabel('Language').fill('Japanese');
+    await dialog.getByLabel('Condition').fill('Near Mint');
+    await dialog.getByLabel('Finish / variant').fill('Foil');
+    await dialog.getByLabel('Storage location').fill('Box');
+    await dialog.getByLabel('Notes').fill('Keep safe');
+    await dialog.getByRole('button', { name: 'Save changes' }).click();
+    await expect(dialog).not.toBeVisible();
+    await expect(edit).toBeFocused();
+    await expect(search).toHaveValue('Editable');
+    await expect(page.getByText('Qty: 4')).toBeVisible();
+    await page.reload();
+    await page.getByRole('button', { name: 'My Inventory (4)' }).click();
+    await expect(page.getByText('Language: Japanese · Condition: Near Mint · Finish: Foil · Location: Box · Notes: Keep safe')).toBeVisible();
+    const detail = page.getByRole('button', { name: 'View details for Editable card (card ID unknown, Unknown printing)' });
+    await detail.click();
+    const details = page.getByRole('dialog', { name: 'Editable card' });
+    const detailEdit = details.getByRole('button', { name: /Edit inventory row/ });
+    await expect(details.getByText('Edit', { exact: true })).toBeVisible();
+    await expect(details.getByText('Remove', { exact: true })).toBeVisible();
+    await detailEdit.click();
+    await page.getByRole('button', { name: 'Close' }).click();
+    await expect(detailEdit).toBeFocused();
+    await details.getByRole('button', { name: /Remove inventory row/ }).click();
+    const confirmation = page.getByRole('dialog', { name: 'Remove Editable card?' });
+    await expect(confirmation.getByText(/all 4 copies/)).toBeVisible();
+    await confirmation.getByRole('button', { name: 'Cancel' }).click();
+    await expect(details.getByRole('button', { name: /Remove inventory row/ })).toBeFocused();
+    await details.getByRole('button', { name: /Remove inventory row/ }).click();
+    await confirmation.getByRole('button', { name: 'Confirm removal' }).click();
+    await expect(details.getByText('No copies of this printing are recorded.')).toBeVisible();
+    await expect(details.getByRole('heading', { name: 'Editable card' })).toBeFocused();
+    await details.getByRole('button', { name: 'Close' }).click();
+    await expect(search).toBeFocused();
+    await expect(page.getByText('No cards owned yet')).toBeVisible();
+    await page.reload();
+    await page.getByRole('button', { name: 'My Inventory (0)' }).click();
+    await expect(page.getByText('No cards owned yet')).toBeVisible();
+  });
+}
+
+test('catalog variants and manual inventory survive a real browser reload', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByText('No catalog loaded')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Import / refresh catalog' })).toHaveAttribute('aria-expanded', 'true');
+  await page.getByLabel('Import catalog CSV').setInputFiles('src/fixtures/catalog.csv');
+  await expect(page.getByRole('heading', { name: 'Monkey.D.Luffy' })).toHaveCount(2);
+  await page.getByRole('searchbox').fill('OP16-015');
+  await page.getByRole('button', { name: 'Add Monkey.D.Luffy Variant r1' }).click();
+  await page.getByRole('radio', { name: 'Confirm this exact printing' }).check();
+  await page.getByLabel('Quantity').fill('2');
+  await page.getByRole('button', { name: 'Save to inventory' }).click();
+  await expect(page.getByText('Saved to inventory on this browser.')).toBeVisible();
+  await page.getByRole('button', { name: 'Manual entry' }).click();
+  await expect(page.getByRole('heading', { name: 'Manual entry' })).toBeFocused();
+  await page.getByLabel('Custom card name').fill('Handwritten card');
+  await page.getByRole('button', { name: 'Continue to quantity' }).click();
+  await page.getByRole('button', { name: 'Save to inventory' }).click();
+  await expect(page.getByRole('button', { name: 'My Inventory (3)' })).toBeVisible();
+  await expect(page.getByText('Saved to inventory on this browser.')).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'My Inventory (3)' })).toBeVisible();
+  await page.getByRole('button', { name: 'My Inventory (3)' }).click();
+  await expect(page.getByText('Qty: 2')).toBeVisible();
+  await expect(page.getByText('Handwritten card')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Owned cards' }).getByText('Variant r1', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Catalog' }).click();
+  await expect(page.getByRole('heading', { name: 'Monkey.D.Luffy' })).toHaveCount(2);
+  await expect(page.getByRole('button', { name: 'Import / refresh catalog' })).toHaveAttribute('aria-expanded', 'false');
+});
+
+test('loads the bundled public catalog on mobile and does not refetch it on reload', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 760 });
+  let requests = 0;
+  await page.route('**/catalog/one-piece.csv', (route) => { requests++; return route.continue(); });
+  await page.goto('/');
+  await expect(page.getByText(/Loaded \d+ printing\(s\) from the public catalog/)).toBeVisible();
+  const tools = page.getByRole('button', { name: 'Import / refresh catalog' });
+  const search = page.getByRole('searchbox');
+  const filters = page.getByRole('button', { name: 'Show filters' });
+  await expect(tools).toHaveAttribute('aria-expanded', 'false');
+  await expect(page.getByRole('button', { name: 'Refresh public catalog' })).not.toBeVisible();
+  await expect(search).toBeVisible();
+  await expect(filters).toBeVisible();
+  const searchBounds = await search.boundingBox();
+  const filterBounds = await filters.boundingBox();
+  const firstCard = page.getByRole('article').first();
+  const cardBounds = await firstCard.boundingBox();
+  expect(searchBounds?.y).toBeLessThan(filterBounds?.y ?? 0);
+  expect(filterBounds?.y).toBeLessThan(cardBounds?.y ?? 0);
+  expect(cardBounds?.y).toBeLessThan(760);
+  await tools.click();
+  await expect(page.getByRole('button', { name: 'Refresh public catalog' })).toBeVisible();
+  await tools.click();
+  await expect(page.getByRole('button', { name: /Show more cards/ })).toBeVisible();
+  await search.fill('EB01-009');
+  await expect(page.getByRole('heading', { name: 'Just Shut Up and Come with Us!!!!' }).first()).toBeVisible();
+  expect(requests).toBe(1);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Just Shut Up and Come with Us!!!!' }).first()).toBeVisible();
+  await expect(tools).toHaveAttribute('aria-expanded', 'false');
+  expect(requests).toBe(1);
+});
+
+test('blocked official artwork offers a direct link without requesting the image', async ({ page }) => {
+  let imageRequests = 0;
+  await page.route('https://asia-en.onepiece-cardgame.com/**', (route) => { imageRequests++; return route.abort(); });
+  await page.goto('/');
+  await expect(page.getByText('No catalog loaded')).toBeVisible();
+  await page.getByLabel('Import catalog CSV').setInputFiles('src/fixtures/catalog.csv');
+  await expect(page.getByRole('heading', { name: 'Monkey.D.Luffy' })).toHaveCount(2);
+  const link = page.getByRole('link', { name: /Open official image for Monkey.D.Luffy.*Variant p1/ });
+  await expect(link).toHaveAttribute('href', 'https://asia-en.onepiece-cardgame.com/images/cardlist/card/OP16-015_p1.png');
+  await expect(link).toBeVisible();
+  await link.evaluate((element) => element.addEventListener('click', (event) => event.preventDefault()));
+  await link.click();
+  await expect(page.getByRole('dialog')).not.toBeVisible();
+  expect(imageRequests).toBe(0);
+});
+
+for (const viewport of [{ width: 375, height: 760 }, { width: 1280, height: 800 }]) {
+  test(`layout fits ${viewport.width}px`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.goto('/');
+    await expect(page.getByText('No catalog loaded')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Manual entry' })).toBeVisible();
+    if (viewport.width < 700) {
+      const filters = page.getByRole('button', { name: 'Show filters' });
+      await expect(filters).toBeVisible();
+      await expect(page.getByLabel('Set')).not.toBeVisible();
+      await filters.click();
+      await expect(page.getByLabel('Set')).toBeVisible();
+      await page.getByRole('button', { name: 'Hide filters' }).click();
+      await expect(page.getByLabel('Set')).not.toBeVisible();
+    } else {
+      await expect(page.getByLabel('Set')).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Show filters' })).not.toBeVisible();
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.getByLabel('Import catalog CSV').setInputFiles('src/fixtures/catalog.csv');
+    await expect(page.getByRole('heading', { name: 'Monkey.D.Luffy' })).toHaveCount(2);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  });
+}
+
+for (const viewport of [{ width: 375, height: 760 }, { width: 1280, height: 800 }]) {
+  test(`card details are usable at ${viewport.width}px`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.goto('/');
+    await expect(page.getByText('No catalog loaded')).toBeVisible();
+    await page.getByLabel('Import catalog CSV').setInputFiles('src/fixtures/catalog.csv');
+    const search = page.getByRole('searchbox');
+    await search.fill('OP16-015');
+    const trigger = page.getByRole('button', { name: 'View details for Monkey.D.Luffy (OP16-015, Variant p1)' });
+    await trigger.click();
+    const dialog = page.getByRole('dialog', { name: 'Monkey.D.Luffy', exact: true });
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByRole('heading', { name: 'Monkey.D.Luffy' })).toBeFocused();
+    const effect = dialog.getByRole('region', { name: 'Card text / Effect' });
+    const triggerSection = dialog.getByRole('region', { name: 'Trigger' });
+    await expect(effect.getByText("[On Your Opponent's Attack]", { exact: true })).toBeVisible();
+    await expect(triggerSection.getByText('No Trigger')).toBeVisible();
+    await expect(dialog.getByText('6000', { exact: true })).toBeVisible();
+    if (viewport.width < 700) {
+      const effectBounds = await effect.boundingBox();
+      const triggerBounds = await triggerSection.boundingBox();
+      const artworkBounds = await dialog.locator('.detail-art').boundingBox();
+      expect(effectBounds?.y).toBeLessThan(triggerBounds?.y ?? 0);
+      expect(triggerBounds?.y).toBeLessThan(artworkBounds?.y ?? 0);
+    }
+    await expect(dialog.getByText('No copies of this printing are recorded.')).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    const bounds = await dialog.boundingBox();
+    expect(bounds?.width).toBeLessThanOrEqual(viewport.width);
+    if (viewport.width < 700) {
+      expect(bounds).toMatchObject({ x: 0, y: 0, width: viewport.width, height: viewport.height });
+    } else {
+      expect(bounds?.width).toBe(800);
+      expect(bounds?.x).toBe((viewport.width - 800) / 2);
+      expect(bounds?.y).toBeGreaterThan(0);
+      expect(Math.abs((bounds?.y ?? 0) + (bounds?.height ?? 0) / 2 - viewport.height / 2)).toBeLessThan(1);
+    }
+    await dialog.getByRole('button', { name: /Variant r1/ }).click();
+    await expect(dialog.getByText('Variant r1', { exact: true })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dialog).not.toBeVisible();
+    await expect(trigger).toBeFocused();
+    await expect(search).toHaveValue('OP16-015');
+    await page.getByRole('article').first().locator('.card-art-open').click({ position: { x: 15, y: 15 } });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('button', { name: 'Add to inventory' }).click();
+    const entry = page.getByRole('dialog', { name: 'Add Monkey.D.Luffy' });
+    await expect(dialog).not.toBeVisible();
+    await expect(entry).toBeVisible();
+    await expect(entry.getByRole('heading', { name: 'Add Monkey.D.Luffy' })).toBeFocused();
+    await expect(entry.getByRole('button', { name: 'Close' })).toBeInViewport();
+    await expect(entry.getByRole('button', { name: 'Save to inventory' })).toBeInViewport();
+    const entryBounds = await entry.boundingBox();
+    if (viewport.width < 700) {
+      expect(entryBounds).toMatchObject({ x: 0, y: 0, width: viewport.width, height: viewport.height });
+    } else {
+      expect(entryBounds?.width).toBe(640);
+      expect(entryBounds?.x).toBe((viewport.width - 640) / 2);
+      expect(entryBounds?.y).toBeGreaterThan(0);
+    }
+    await page.getByRole('radio', { name: 'Confirm this exact printing' }).check();
+    await page.getByRole('button', { name: 'Save to inventory' }).click();
+    await expect(entry).not.toBeVisible();
+    await expect(trigger).toBeFocused();
+    await expect(page.getByText('1 owned')).toBeVisible();
+    await page.getByRole('button', { name: 'My Inventory (1)' }).click();
+    await page.getByRole('button', { name: 'View details for Monkey.D.Luffy (OP16-015, Variant p1)' }).click();
+    await expect(dialog.getByText('Qty: 1')).toBeVisible();
+    await expect(dialog.getByRole('region', { name: 'Card text / Effect' }).getByText("[On Your Opponent's Attack]", { exact: true })).toBeVisible();
+  });
+}
+
+for (const viewport of [{ width: 375, height: 480 }, { width: 800, height: 480 }]) {
+  test(`inventory entry keeps actions visible and preserves browsing at ${viewport.width}px`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.goto('/');
+    await expect(page.getByText('No catalog loaded')).toBeVisible();
+    await page.getByLabel('Import catalog CSV').setInputFiles('src/fixtures/catalog.csv');
+    const search = page.getByRole('searchbox');
+    await search.fill('OP16-015');
+    const add = page.getByRole('button', { name: 'Add Monkey.D.Luffy Variant p1' });
+    await add.scrollIntoViewIfNeeded();
+    const scroll = await page.evaluate(() => window.scrollY);
+    await add.click();
+    const entry = page.getByRole('dialog', { name: 'Add Monkey.D.Luffy' });
+    const close = entry.getByRole('button', { name: 'Close' });
+    const save = entry.getByRole('button', { name: 'Save to inventory' });
+    await expect(entry.getByRole('heading', { name: 'Add Monkey.D.Luffy' })).toBeFocused();
+    await expect(close).toBeInViewport();
+    await expect(save).toBeInViewport();
+    expect(await entry.locator('.entry-content').evaluate((element) => { element.scrollTop = element.scrollHeight; return element.scrollTop; })).toBeGreaterThan(0);
+    await expect(close).toBeInViewport();
+    await expect(save).toBeInViewport();
+    await expect(entry).toHaveCSS('overflow', 'hidden');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(entry).not.toBeVisible();
+    await expect(add).toBeFocused();
+    await expect(search).toHaveValue('OP16-015');
+    expect(await page.evaluate(() => window.scrollY)).toBe(scroll);
+    await add.click();
+    await entry.getByRole('radio', { name: 'Confirm this exact printing' }).check();
+    await save.click();
+    await expect(entry).not.toBeVisible();
+    await expect(add).toBeFocused();
+    expect(await page.evaluate(() => window.scrollY)).toBe(scroll);
+    const manual = page.getByRole('button', { name: 'Manual entry' });
+    await manual.click();
+    const manualDialog = page.getByRole('dialog', { name: 'Manual entry' });
+    const continueButton = manualDialog.getByRole('button', { name: 'Continue to quantity' });
+    expect(await manualDialog.locator('.entry-content').evaluate((element) => { element.scrollTop = element.scrollHeight; return element.scrollTop; })).toBeGreaterThan(0);
+    await expect(manualDialog.getByRole('button', { name: 'Close' })).toBeInViewport();
+    await expect(continueButton).toBeInViewport();
+    await manualDialog.getByLabel('Custom card name').fill('Draft');
+    await continueButton.click();
+    const draft = page.getByRole('dialog', { name: 'Add Draft' });
+    await expect(draft.getByRole('heading', { name: 'Add Draft' })).toBeFocused();
+    await expect(draft.getByRole('button', { name: 'Save to inventory' })).toBeInViewport();
+    await draft.getByRole('button', { name: 'Close' }).click();
+    await expect(manual).toBeFocused();
+    await expect(page.getByRole('button', { name: 'My Inventory (1)' })).toBeVisible();
+  });
+}
+
+test('multicolor details use one split circle with readable names on mobile', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 760 });
+  await page.goto('/');
+  await expect(page.getByText('No catalog loaded')).toBeVisible();
+  const csv = 'cardId,name,color1,color2\nX,Multicolor,Red,Green\nY,Black card,Black,';
+  await page.getByLabel('Import catalog CSV').setInputFiles({ name: 'colors.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
+  await page.getByRole('button', { name: 'View details for Multicolor (X, Unknown printing)' }).click();
+  const dialog = page.getByRole('dialog');
+  const names = dialog.getByText('Red / Green');
+  await expect(names).toBeVisible();
+  const swatch = dialog.locator('.detail-color-swatch');
+  await expect(swatch).toHaveCount(1);
+  await expect(swatch).toHaveAttribute('aria-hidden', 'true');
+  const halves = swatch.locator(':scope > span');
+  await expect(halves).toHaveCount(2);
+  await expect(halves.nth(0)).toHaveCSS('background-color', 'rgb(237, 98, 107)');
+  await expect(halves.nth(1)).toHaveCSS('background-color', 'rgb(66, 199, 137)');
+  const swatchBounds = await swatch.boundingBox();
+  const left = await halves.nth(0).boundingBox();
+  const right = await halves.nth(1).boundingBox();
+  expect(swatchBounds?.width).toBe(14);
+  expect(swatchBounds?.height).toBe(14);
+  expect(left?.width).toBe(6);
+  expect(right?.width).toBe(6);
+  expect((left?.x ?? 0) + (left?.width ?? 0)).toBe(right?.x);
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await page.getByRole('button', { name: 'View details for Black card (Y, Unknown printing)' }).click();
+  await expect(dialog.getByText('Black', { exact: true })).toBeVisible();
+  await expect(dialog.locator('.detail-color-swatch')).toHaveCSS('border-color', 'rgb(160, 174, 195)');
+  await expect(dialog.locator('.detail-color-swatch > span')).toHaveCSS('background-color', 'rgb(17, 24, 39)');
+});
+
+for (const viewport of [{ width: 375, height: 480 }, { width: 800, height: 480 }]) {
+  test(`card details keep Close visible while scrolling at ${viewport.width}px`, async ({ page }) => {
+    await page.setViewportSize(viewport);
+    await page.goto('/');
+    await expect(page.getByText('No catalog loaded')).toBeVisible();
+    await page.getByLabel('Import catalog CSV').setInputFiles('src/fixtures/catalog.csv');
+    await page.getByRole('searchbox').fill('OP16-015');
+    const trigger = page.getByRole('button', { name: 'View details for Monkey.D.Luffy (OP16-015, Variant p1)' });
+    await trigger.click();
+    const dialog = page.getByRole('dialog', { name: 'Monkey.D.Luffy' });
+    const close = dialog.getByRole('button', { name: 'Close' });
+    const bounds = await dialog.boundingBox();
+    expect(bounds?.height).toBeLessThanOrEqual(viewport.height);
+    expect(await dialog.evaluate((element) => { element.scrollTop = element.scrollHeight; return element.scrollTop; })).toBeGreaterThan(0);
+    await expect(close).toBeInViewport();
+    const closeBounds = await close.boundingBox();
+    expect(closeBounds?.y).toBeGreaterThanOrEqual(bounds?.y ?? 0);
+    expect((closeBounds?.y ?? 0) + (closeBounds?.height ?? 0)).toBeLessThanOrEqual((bounds?.y ?? 0) + (bounds?.height ?? 0));
+    await close.click();
+    await expect(dialog).not.toBeVisible();
+    await expect(trigger).toBeFocused();
+    if (viewport.width >= 700) {
+      await trigger.click();
+      await expect(dialog).toBeVisible();
+      await page.mouse.click(5, 5);
+      await expect(dialog).not.toBeVisible();
+      await expect(trigger).toBeFocused();
+    }
+  });
+}

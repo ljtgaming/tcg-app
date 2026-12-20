@@ -1,0 +1,247 @@
+import { searchCatalog } from './catalog';
+import { displaySet, newId, positiveQuantity } from './model';
+import type { Catalog, Printing } from './model';
+
+export type SellingPostCard = {
+  printingId: string;
+  name: string;
+  cardId: string;
+  set: string;
+  variant: string;
+  quantity: number | string;
+  price: string;
+};
+
+export type SellingPostDraft = {
+  title: string;
+  cards: SellingPostCard[];
+  payment: string;
+  shipping: string;
+  notes: string;
+};
+
+export type SavedSellingPost = {
+  id: string;
+  savedAt: string;
+  title: string;
+  text: string;
+  draft: SellingPostDraft;
+  template: string;
+};
+
+export type SellingPostData = { template: string; history: SavedSellingPost[] };
+
+export const defaultSellingPostTemplate = '{{title}}\n\n{{#cards}}\n{{name}} ({{cardId}})\nSet: {{set}} | Variant: {{variant}}\nQuantity: {{quantity}}\nPrice: {{price}}\n{{/cards}}\n\nPayment: {{payment}}\nShipping: {{shipping}}\nNotes: {{notes}}';
+
+const databaseName = 'tcg-selling-posts';
+const databaseVersion = 1;
+const settingsStore = 'settings';
+const historyStore = 'history';
+const templateKey = 'default-template';
+
+export function emptySellingPost(): SellingPostDraft {
+  return { title: '', cards: [], payment: '', shipping: '', notes: '' };
+}
+
+export function searchSellingPostCatalog(catalog: Catalog | undefined, query: string): Printing[] {
+  return searchCatalog(catalog, query);
+}
+
+export function sellingPostCard(printing: Printing): SellingPostCard {
+  return {
+    printingId: printing.id,
+    name: printing.name,
+    cardId: printing.cardId || '',
+    set: displaySet(printing) || '',
+    variant: printing.variantLabel || (printing.sourceVariantId ? `Variant ${printing.sourceVariantId}` : ''),
+    quantity: 1,
+    price: '',
+  };
+}
+
+export function sellingPostPrintingLabel(printing: Printing): string {
+  const variant = printing.variantLabel || (printing.sourceVariantId ? `Variant ${printing.sourceVariantId}` : 'Variant unknown');
+  return `${displaySet(printing) || 'Set unknown'} · ${variant}${printing.known ? '' : ' · Exact printing unknown'}`;
+}
+
+export function selectSellingPostCard(draft: SellingPostDraft, printing: Printing): SellingPostDraft {
+  if (draft.cards.some((card) => card.printingId === printing.id)) return draft;
+  return { ...draft, cards: [...draft.cards, sellingPostCard(printing)] };
+}
+
+function clean(value: string): string {
+  return value.trim();
+}
+
+function valueFor(values: Record<string, string>, name: string): string {
+  const aliases: Record<string, string> = { id: 'cardId', card_id: 'cardId', cardid: 'cardId', card_name: 'name', cardname: 'name' };
+  return values[aliases[name] || name] || '';
+}
+
+function renderLine(line: string, values: Record<string, string>): string {
+  const parts = line.split(/(\s+\|\s+|\s+·\s+|\s+\/\s+)/);
+  if (parts.length > 1 && parts.some((part) => /{{\s*[a-zA-Z_]+\s*}}/.test(part))) {
+    const kept = parts.filter((part, index) => index % 2 === 0 && (part.trim() === '' || !/{{\s*[a-zA-Z_]+\s*}}/.test(part) || [...part.matchAll(/{{\s*([a-zA-Z_]+)\s*}}/g)].some((token) => valueFor(values, token[1]))));
+    if (kept.length !== (parts.length + 1) / 2) return kept.map((part) => renderLine(part, values)).join(' | ');
+  }
+  const tokens = [...line.matchAll(/{{\s*([a-zA-Z_]+)\s*}}/g)];
+  if (tokens.length && tokens.every((token) => !valueFor(values, token[1]))) return '';
+  return line.replace(/{{\s*([a-zA-Z_]+)\s*}}/g, (_token, name: string) => valueFor(values, name));
+}
+
+function renderText(template: string, values: Record<string, string>): string {
+  return template.split(/\r\n?|\n/).map((line) => renderLine(line, values)).join('\n').trim();
+}
+
+function renderCards(template: string, cards: SellingPostCard[]): string {
+  if (!cards.length) return '';
+  return cards.map((card) => renderText(template, {
+    name: clean(card.name) || 'Card name unknown',
+    cardId: clean(card.cardId) || 'Card ID unknown',
+    set: clean(card.set) || 'Set unknown',
+    variant: clean(card.variant) || 'Variant unknown',
+    quantity: String(card.quantity),
+    price: clean(card.price),
+  })).filter(Boolean).join('\n\n');
+}
+
+export function generateSellingPost(draft: SellingPostDraft, template = defaultSellingPostTemplate): string {
+  if (!draft.cards.length) throw new Error('Select at least one card before generating a post.');
+  validateTemplate(template);
+  for (const card of draft.cards) {
+    if (!positiveQuantity(card.quantity)) throw new Error(`Quantity for ${card.name || 'this card'} must be a positive whole number.`);
+  }
+  const values = { title: clean(draft.title), payment: clean(draft.payment), shipping: clean(draft.shipping), notes: clean(draft.notes) };
+  const sections = template.split(/{{#cards}}([\s\S]*?){{\/cards}}/g);
+  const rendered = sections.map((section, index) => index % 2 ? renderCards(section, draft.cards) : section.replace(/{{\s*cards\s*}}/g, () => renderCards('{{name}} ({{cardId}})\nSet: {{set}} | Variant: {{variant}}\nQuantity: {{quantity}}\nPrice: {{price}}', draft.cards))).join('');
+  return rendered.split(/\r\n?|\n/).map((line) => renderLine(line, values)).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+function validateTemplate(template: string): void {
+  if (!template.trim()) throw new Error('Enter a template before generating a post.');
+  const tokens = [...template.matchAll(/{{\s*([^{}]+?)\s*}}/g)];
+  let insideCards = false;
+  for (const token of tokens) {
+    if (token[1] === '#cards') {
+      if (insideCards) throw new Error('The template cannot nest {{#cards}} sections.');
+      insideCards = true;
+    } else if (token[1] === '/cards') {
+      if (!insideCards) throw new Error('The template must close each {{#cards}} section with {{/cards}}.');
+      insideCards = false;
+    }
+  }
+  if (insideCards) throw new Error('The template must close each {{#cards}} section with {{/cards}}.');
+  const known = ['title', 'cards', 'name', 'cardId', 'card_id', 'cardid', 'id', 'card_name', 'cardname', 'set', 'variant', 'quantity', 'price', 'payment', 'shipping', 'notes', '#cards', '/cards'];
+  const invalid = tokens.find((token) => !known.includes(token[1]));
+  if (invalid) throw new Error(`Unknown template field: ${invalid[1]}. Use the listed fields.`);
+}
+
+export function createSellingPostRecord(draft: SellingPostDraft, text: string, template: string, now = new Date()): SavedSellingPost {
+  if (!clean(text)) throw new Error('Generate or enter post text before saving history.');
+  return {
+    id: newId('selling-post'), savedAt: now.toISOString(), title: clean(draft.title),
+    text, template, draft: { ...draft, cards: draft.cards.map((card) => ({ ...card })) },
+  };
+}
+
+function openDatabase(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    if (!globalThis.indexedDB) { reject(new Error('IndexedDB is unavailable in this browser.')); return; }
+    const request = indexedDB.open(databaseName, databaseVersion);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains(settingsStore)) db.createObjectStore(settingsStore);
+      if (!db.objectStoreNames.contains(historyStore)) db.createObjectStore(historyStore, { keyPath: 'id' });
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error || new Error('Could not open selling-post storage.'));
+    request.onblocked = () => reject(new Error('Selling-post storage is blocked. Close other tabs for this app and retry.'));
+  });
+}
+
+type StorageRequest = Pick<IDBRequest<unknown>, 'result'>;
+
+async function run(stores: string[], mode: IDBTransactionMode, action: (transaction: IDBTransaction) => StorageRequest | StorageRequest[]): Promise<unknown[]> {
+  const db = await openDatabase();
+  return new Promise((resolve, reject) => {
+    const transaction = db.transaction(stores, mode);
+    let requests: StorageRequest[];
+    let done = false;
+    const fail = (error: unknown) => {
+      if (done) return;
+      done = true; db.close(); reject(error);
+    };
+    transaction.oncomplete = () => {
+      if (done) return;
+      done = true; db.close(); resolve(requests.map((request) => request.result));
+    };
+    transaction.onabort = () => fail(transaction.error || new Error('Selling-post storage transaction was aborted.'));
+    transaction.onerror = () => fail(transaction.error || new Error('Selling-post storage transaction failed.'));
+    try {
+      const result = action(transaction);
+      requests = Array.isArray(result) ? result : [result];
+    } catch (error) {
+      transaction.abort(); fail(error);
+    }
+  });
+}
+
+function record(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === 'object';
+}
+
+function draftValid(value: unknown): value is SellingPostDraft {
+  return record(value) && typeof value.title === 'string' && typeof value.payment === 'string' && typeof value.shipping === 'string' && typeof value.notes === 'string' && Array.isArray(value.cards) && value.cards.every((card: unknown) => record(card) && typeof card.printingId === 'string' && typeof card.name === 'string' && typeof card.cardId === 'string' && typeof card.set === 'string' && typeof card.variant === 'string' && (typeof card.quantity === 'string' || typeof card.quantity === 'number') && typeof card.price === 'string');
+}
+
+function historyValid(value: unknown): value is SavedSellingPost {
+  return record(value) && typeof value.id === 'string' && typeof value.savedAt === 'string' && Number.isFinite(Date.parse(value.savedAt)) && typeof value.title === 'string' && typeof value.text === 'string' && typeof value.template === 'string' && draftValid(value.draft);
+}
+
+export async function readSellingPostData(): Promise<SellingPostData> {
+  const [template, history] = await run([settingsStore, historyStore], 'readonly', (transaction) => [transaction.objectStore(settingsStore).get(templateKey), transaction.objectStore(historyStore).getAll()]);
+  if (template !== undefined && typeof template !== 'string') throw new Error('The saved selling-post template is invalid. It was not overwritten.');
+  if (!Array.isArray(history) || !history.every(historyValid)) throw new Error('Saved selling-post history is invalid. It was not overwritten.');
+  return { template: template ?? defaultSellingPostTemplate, history: history.sort((left, right) => right.savedAt.localeCompare(left.savedAt) || right.id.localeCompare(left.id)) };
+}
+
+export async function saveSellingPostTemplate(template: string): Promise<void> {
+  validateTemplate(template);
+  await run([settingsStore], 'readwrite', (transaction) => transaction.objectStore(settingsStore).put(template, templateKey));
+}
+
+export async function saveSellingPost(post: SavedSellingPost): Promise<void> {
+  if (!historyValid(post) || !post.text.trim()) throw new Error('This selling post cannot be saved: its data is invalid.');
+  await run([historyStore], 'readwrite', (transaction) => transaction.objectStore(historyStore).add(post));
+}
+
+export async function deleteSellingPost(id: string): Promise<void> {
+  await run([historyStore], 'readwrite', (transaction) => transaction.objectStore(historyStore).delete(id));
+}
+
+export function sellingPostError(error: unknown): string {
+  return error instanceof Error ? error.message : 'An unexpected selling-post storage error occurred.';
+}
+
+export async function copySellingPost(text: string): Promise<void> {
+  if (!text.trim()) throw new Error('There is no post text to copy.');
+  if (navigator.clipboard?.writeText) {
+    await navigator.clipboard.writeText(text);
+    return;
+  }
+  if (typeof document.execCommand !== 'function') throw new Error('Clipboard access is unavailable. Select the post text and copy it manually.');
+  const previous = document.activeElement;
+  const field = document.createElement('textarea');
+  field.value = text;
+  field.style.position = 'fixed';
+  field.style.opacity = '0';
+  document.body.append(field);
+  try {
+    field.focus();
+    field.select();
+    if (!document.execCommand('copy')) throw new Error('Clipboard access was denied. Select the post text and copy it manually.');
+  } finally {
+    field.remove();
+    if (previous instanceof HTMLElement) previous.focus();
+  }
+}

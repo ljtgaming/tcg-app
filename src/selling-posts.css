@@ -1,0 +1,49 @@
+.selling-posts { --selling-surface: var(--surface, #151e2d); --selling-border: var(--border, #2a3b52); --selling-muted: var(--muted, #a0aec3); --selling-text: var(--text, #edf2fa); color: var(--selling-text); }
+.selling-posts h3 { margin: 0 0 .75rem; }
+.selling-posts h4 { margin: 1rem 0 .5rem; }
+.selling-posts p { margin: 0 0 .8rem; }
+.selling-posts code { overflow-wrap: anywhere; }
+.selling-posts-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; margin-bottom: .75rem; }
+.selling-posts-heading h2 { margin-top: .2rem; }
+.selling-posts-heading p, .selling-posts-note { color: var(--selling-muted); }
+.selling-posts-heading button { flex: none; }
+.selling-posts-layout { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); gap: 1rem; align-items: start; }
+.selling-posts-panel { min-width: 0; background: var(--selling-surface); border: 1px solid var(--selling-border); border-radius: .65rem; padding: 1rem; margin-bottom: 1rem; }
+.selling-posts-panel > p { color: var(--selling-muted); }
+.selling-posts label { display: block; margin: .6rem 0 .25rem; font-size: .85rem; }
+.selling-posts input { display: block; width: 100%; min-height: 44px; padding: .55rem .65rem; margin-top: .3rem; border: 1px solid #526783; border-radius: .4rem; background: #101a29; color: var(--selling-text); font: inherit; }
+.selling-posts textarea { display: block; width: 100%; min-height: 44px; padding: .55rem .65rem; margin-top: .3rem; border: 1px solid #526783; border-radius: .4rem; background: #101a29; color: var(--selling-text); font: inherit; resize: vertical; }
+.selling-posts input:focus-visible, .selling-posts textarea:focus-visible, .selling-posts button:focus-visible { outline: 2px solid var(--warning, #ffcc79); outline-offset: 3px; }
+.selling-posts button { min-height: 44px; padding: .5rem .75rem; border: 1px solid #5277a8; border-radius: .4rem; background: #79a8ff; color: #0d1728; font: inherit; cursor: pointer; }
+.selling-posts button.secondary { background: transparent; color: #9dc0ff; }
+.selling-posts button:hover { background: #9dc0ff; color: #0d1728; }
+.selling-posts button:disabled { opacity: .55; cursor: not-allowed; }
+.selling-posts-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .35rem .75rem; margin-bottom: .8rem; }
+.selling-posts-fields label { min-width: 0; }
+.selling-posts-fields label:only-child { grid-column: 1 / -1; }
+.selling-posts-fields label:has(textarea) { grid-column: 1 / -1; }
+.selling-posts-results, .selling-posts-selected, .selling-posts-history { list-style: none; padding: 0; margin: .8rem 0; display: grid; gap: .6rem; }
+.selling-posts-results li, .selling-posts-history li { display: flex; justify-content: space-between; align-items: center; gap: .75rem; padding: .65rem; border: 1px solid var(--selling-border); border-radius: .4rem; min-width: 0; }
+.selling-posts-results li > div, .selling-posts-history li > div:first-child { min-width: 0; overflow-wrap: anywhere; }
+.selling-posts-results li span, .selling-posts-history li span { display: block; color: var(--selling-muted); font-size: .8rem; }
+.selling-posts-results li button { flex: none; }
+.selling-posts-results strong, .selling-posts-history strong { overflow-wrap: anywhere; }
+.selling-posts-count { margin-top: .6rem !important; }
+.selling-posts-selected li { padding: .65rem; border: 1px solid var(--selling-border); border-radius: .4rem; min-width: 0; }
+.selling-posts-card-heading { display: flex; justify-content: space-between; align-items: center; gap: .75rem; }
+.selling-posts-actions { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
+.selling-posts-history .selling-posts-actions { margin: 0; justify-content: flex-end; }
+.selling-posts-feedback { margin: .75rem 0; color: #ffb2ad; }
+.selling-posts-empty { padding: .65rem; border: 1px dashed var(--selling-border); border-radius: .4rem; }
+.selling-posts-view { padding: .75rem; border: 1px solid var(--selling-border); border-radius: .4rem; }
+.selling-posts-view h4 { margin-top: 0; }
+.selling-posts-view pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; font: inherit; }
+@media (max-width: 850px) { .selling-posts-layout { grid-template-columns: 1fr; } }
+@media (max-width: 520px) {
+  .selling-posts-panel { padding: .75rem; }
+  .selling-posts-fields { grid-template-columns: 1fr; }
+  .selling-posts-results li, .selling-posts-history li { flex-wrap: wrap; }
+  .selling-posts-history .selling-posts-actions { justify-content: flex-start; }
+  .selling-posts-heading { gap: .5rem; }
+  .selling-posts-heading button { padding-inline: .5rem; }
+}
