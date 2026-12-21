@@ -96,6 +96,34 @@ describe('selling-post editor', () => {
     expect(screen.getByText(/No catalog cards available/)).toBeInTheDocument();
   });
 
+  it('rejects invalid draft quantities after manual output edits without changing history or the draft', async () => {
+    const user = userEvent.setup();
+    render(<SellingPosts catalog={catalog} />);
+    await screen.findByText('No saved posts yet.');
+    await user.click(screen.getByRole('button', { name: /Select Zoro/ }));
+    await user.click(screen.getByRole('button', { name: 'Generate post' }));
+    await user.click(screen.getByRole('button', { name: 'Save post' }));
+    await screen.findByText('Post saved to local history. This does not mean it was published.');
+    const existing = (await posts.readSellingPostData()).history;
+    fireEvent.change(screen.getByLabelText('Post output'), { target: { value: 'Manual output' } });
+    const quantity = screen.getByLabelText('Quantity');
+    for (const value of ['0', '-1', '1.5', '']) {
+      fireEvent.change(quantity, { target: { value } });
+      await user.click(screen.getByRole('button', { name: 'Save post' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent('Quantity for Zoro must be a positive whole number.');
+      expect(quantity).toHaveValue(value === '' ? null : Number(value));
+      expect(screen.getByLabelText('Post output')).toHaveValue('Manual output');
+      expect((await posts.readSellingPostData()).history).toEqual(existing);
+      expect((await readInventory())[0].quantity).toBe(2);
+      expect(await readCatalog()).toEqual(catalog);
+    }
+    fireEvent.change(quantity, { target: { value: '3' } });
+    await user.click(screen.getByRole('button', { name: 'Save post' }));
+    await screen.findByText('Post saved to local history. This does not mean it was published.');
+    expect((await posts.readSellingPostData()).history).toHaveLength(2);
+    expect((await posts.readSellingPostData()).history[0]).toMatchObject({ text: 'Manual output', draft: { cards: [{ quantity: '3' }] } });
+  });
+
   it('surfaces history and template persistence failures and copy errors', async () => {
     const user = userEvent.setup();
     render(<SellingPosts catalog={catalog} />);

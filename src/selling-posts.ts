@@ -78,14 +78,32 @@ function valueFor(values: Record<string, string>, name: string): string {
   return values[aliases[name] || name] || '';
 }
 
+const fieldTokens = (text: string) => [...text.matchAll(/{{\s*([a-zA-Z_]+)\s*}}/g)];
+const hasFieldValue = (text: string, values: Record<string, string>) => fieldTokens(text).some((token) => valueFor(values, token[1]));
+
 function renderLine(line: string, values: Record<string, string>): string {
   const parts = line.split(/(\s+\|\s+|\s+·\s+|\s+\/\s+)/);
-  if (parts.length > 1 && parts.some((part) => /{{\s*[a-zA-Z_]+\s*}}/.test(part))) {
-    const kept = parts.filter((part, index) => index % 2 === 0 && (part.trim() === '' || !/{{\s*[a-zA-Z_]+\s*}}/.test(part) || [...part.matchAll(/{{\s*([a-zA-Z_]+)\s*}}/g)].some((token) => valueFor(values, token[1]))));
+  if (parts.length > 1 && parts.some((part) => fieldTokens(part).length)) {
+    const kept = parts.filter((part, index) => index % 2 === 0 && (part.trim() === '' || !fieldTokens(part).length || hasFieldValue(part, values)));
     if (kept.length !== (parts.length + 1) / 2) return kept.map((part) => renderLine(part, values)).join(' | ');
   }
-  const tokens = [...line.matchAll(/{{\s*([a-zA-Z_]+)\s*}}/g)];
-  if (tokens.length && tokens.every((token) => !valueFor(values, token[1]))) return '';
+  const conjunctions = line.split(/(\s+and\s+)/i);
+  if (conjunctions.length > 1) {
+    const chunks = [conjunctions[0]];
+    let separator = '';
+    for (let index = 1; index < conjunctions.length; index += 2) {
+      const next = conjunctions[index + 1];
+      if (fieldTokens(chunks[chunks.length - 1]).length && fieldTokens(next).length) {
+        separator ||= conjunctions[index];
+        chunks.push(next);
+      } else chunks[chunks.length - 1] += conjunctions[index] + next;
+    }
+    if (chunks.length > 1) {
+      const kept = chunks.filter((chunk) => hasFieldValue(chunk, values));
+      if (kept.length !== chunks.length) return kept.map((chunk) => renderLine(chunk, values)).join(separator);
+    }
+  }
+  if (fieldTokens(line).length && !hasFieldValue(line, values)) return '';
   return line.replace(/{{\s*([a-zA-Z_]+)\s*}}/g, (_token, name: string) => valueFor(values, name));
 }
 
@@ -105,12 +123,16 @@ function renderCards(template: string, cards: SellingPostCard[]): string {
   })).filter(Boolean).join('\n\n');
 }
 
+function validateSellingPostQuantities(cards: SellingPostCard[]): void {
+  for (const card of cards) {
+    if (!positiveQuantity(card.quantity)) throw new Error(`Quantity for ${card.name || 'this card'} must be a positive whole number.`);
+  }
+}
+
 export function generateSellingPost(draft: SellingPostDraft, template = defaultSellingPostTemplate): string {
   if (!draft.cards.length) throw new Error('Select at least one card before generating a post.');
   validateTemplate(template);
-  for (const card of draft.cards) {
-    if (!positiveQuantity(card.quantity)) throw new Error(`Quantity for ${card.name || 'this card'} must be a positive whole number.`);
-  }
+  validateSellingPostQuantities(draft.cards);
   const values = { title: clean(draft.title), payment: clean(draft.payment), shipping: clean(draft.shipping), notes: clean(draft.notes) };
   const sections = template.split(/{{#cards}}([\s\S]*?){{\/cards}}/g);
   const rendered = sections.map((section, index) => index % 2 ? renderCards(section, draft.cards) : section.replace(/{{\s*cards\s*}}/g, () => renderCards('{{name}} ({{cardId}})\nSet: {{set}} | Variant: {{variant}}\nQuantity: {{quantity}}\nPrice: {{price}}', draft.cards))).join('');
@@ -138,6 +160,7 @@ function validateTemplate(template: string): void {
 
 export function createSellingPostRecord(draft: SellingPostDraft, text: string, template: string, now = new Date()): SavedSellingPost {
   if (!clean(text)) throw new Error('Generate or enter post text before saving history.');
+  validateSellingPostQuantities(draft.cards);
   return {
     id: newId('selling-post'), savedAt: now.toISOString(), title: clean(draft.title),
     text, template, draft: { ...draft, cards: draft.cards.map((card) => ({ ...card })) },
@@ -212,6 +235,7 @@ export async function saveSellingPostTemplate(template: string): Promise<void> {
 
 export async function saveSellingPost(post: SavedSellingPost): Promise<void> {
   if (!historyValid(post) || !post.text.trim()) throw new Error('This selling post cannot be saved: its data is invalid.');
+  validateSellingPostQuantities(post.draft.cards);
   await run([historyStore], 'readwrite', (transaction) => transaction.objectStore(historyStore).add(post));
 }
 

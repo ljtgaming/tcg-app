@@ -52,13 +52,13 @@ The older topic-status table below uses separate planning labels.
 | F3 | Inventory and manual entry | P0 | Ready for review | F1; F2 for catalog-backed add | Positive quantities, manual/custom entries, edit/remove, duplicate choices and IndexedDB reload persistence; storage failures surface without stale success, preserve the draft and leave stored data unchanged. Lint, type-check, build, 76 unit/component tests (including two feedback regressions), 20 Chromium tests and `git diff --check` passed. Small feedback fix committed directly to `main`. |
 | F4 | Inventory browsing, filters and card details | P0 | Ready for review | F2, F3 | Owned search and set/condition/language/variant/location filters; detail from catalog or inventory, known text/Trigger/stats, and no implicit add. Owned rows match either their source variant or tracked finish without changing printing identity. Lint, type-check, build, 77 unit/component tests (including the filter regression), 20 Chromium tests and `git diff --check` passed. Small filter fix committed directly to `main`. |
 | F5 | Inventory backup and restore | P0 | Ready for review | F3 | Versioned JSON, full validation, preview/conflict handling, confirmed replacement, custom/unknown preservation, last export and recovery guidance. Public-catalog `legacyIds` survive export, merge, replacement and manual conflict resolution; invalid aliases fail before preview. Lint, type-check, build, 80 unit/component tests, 21 Chromium tests and `git diff --check` passed. Small alias fix committed directly to `main`. |
-| F6 | Independent selling-post editor and local history | P0 | In progress | F1; F2 for catalog selection | Owned/unowned cards, independent quantities, optional prices, editable template/text, explicit save/history, and no inventory/catalog mutation. Unit/component and browser checks passed. |
+| F6 | Independent selling-post editor and local history | P0 | Ready for review | F1; F2 for catalog selection | Owned/unowned cards, independent positive quantities, optional prices, editable template/text, explicit save/history, and no inventory/catalog mutation. Invalid quantities are rejected on save without losing drafts/history; empty optional fields and labels are omitted, including `and`-joined fields. Lint, type-check, build, 83 unit/component tests, 21 Chromium tests and `git diff --check` passed. Small fixes committed directly to `main`. |
 | F7 | Public release readiness | P0 | Blocked | F1; F2 for complete catalog data | Verify publishing rights for catalog data and artwork; configure the GitHub Pages build/deploy if used, and verify the deployed app and public catalog. Hosting is recommended, not confirmed; publication permission and deployment are unverified. |
 
-F2 is `Done` under the direct-commit exception; F3-F5 are `Ready for
-review`. F6 is implemented and retains its existing status pending separate
-review. F7 is blocked for public publication by unverified permission and
-deployment, not for local MVP work. No MVP 2 ideas are promoted here.
+F2 is `Done` under the direct-commit exception; F3-F6 are `Ready for
+review`. F7 is the remaining workstream and is blocked for public publication
+by unverified permission and deployment, not for local MVP work. No MVP 2
+ideas are promoted here.
 
 ### Module boundaries
 
@@ -833,19 +833,19 @@ is implied or verified.
 
 ### Next action and implementation handoff
 
-- **Start next:** F6, review selling-post editor and local history. F3-F5
-  are `Ready for review`; their small fixes were verified and committed
-  directly to `main`. F6 is already implemented: verify the README criteria
-  and report gaps rather than rebuilding it. F7 remains separate public
-  release work.
+- **Start next:** F7, public release readiness. F3-F6 are `Ready for review`;
+  their small fixes were verified and committed directly to `main`. Verify
+  publishing permission for catalog data and artwork separately; GitHub Pages
+  is recommended but not confirmed. Deployment configuration and live
+  verification can be investigated without publishing data or artwork.
 - **Ready in parallel:** F7 rights/hosting investigation can proceed as a
   separate workstream from any further local review; only publishing the data
   and artwork depends on permission. Do not assign concurrent edits to the
   public CSV or catalog publishing setup; coordinate shared areas first.
 - **Planning lead / README owner:** this planning chat. F2 implementation
   lead: `Expand catalog printings` (`59478566-cb9e-4831-942b-82d59823a8b7`).
-  No F6 or F7 lead is assigned; F6 can be reviewed here without a new chat.
-  A fresh lead is reasonable for F7 rights/hosting investigation.
+  No F7 lead is assigned; a fresh lead is reasonable for rights/hosting
+  investigation, which is separate from the completed local feature reviews.
 - **Assignment and reporting:** planning coordinates assignments and owns
   the README; implementation reports back. This chat does not automatically
   receive results from a separate implementation chat; relay its summary when
@@ -863,36 +863,20 @@ is implied or verified.
   (including existing owned IDs), inventory isolation, and the CSV import
   failure contract. No backend or accounts; do not expand MVP 1 scope.
 
-Ready-to-paste prompt for F6 (review only):
-
-> Review MVP 1 F6 (selling-post editor and local history) against `README.md`
-> in `tcg-app`. It is already implemented; do not rebuild it. F1 and F2
-> are implemented; F6 depends on F2 for catalog selection. Verify selection
-> of multiple owned/unowned catalog cards, independent positive quantities,
-> optional individual prices, editable title/card fields/payment/shipping/notes
-> and generated plain text before copying; empty optional fields and labels
-> must be omitted. Verify the one editable locally saved default template and
-> explicit Save/history: view, reopen, copy and delete saved posts; generation
-> and copying must not auto-save or imply publication. Verify that all post
-> actions leave inventory and catalog unchanged, persistence/copy failures are
-> surfaced, and narrow-mobile/desktop usability is preserved. Inspect
-> `src/selling-posts.ts`, `src/SellingPosts.tsx`, their tests and
-> `tests/mvp-slices.spec.ts`; run the relevant tests and report what passed,
-> any gaps and whether F6 is Ready for review. Do not edit the README; report
-> back to planning.
-
 Ready-to-paste handoff for F7 (investigation only):
 
 > Read `README.md` in `tcg-app`. Investigate MVP 1 F7 public release readiness;
-> F2 is implemented and verified, using a direct commit to `main` as its
-> completion point; no remote is configured. Verify permission to publish the
-> catalog data and artwork separately; do not assume either is licensed, do not publish, and
+> F2 is Done; F3-F6 are Ready for review. No remote is configured. First
+> verify or identify how to establish permission to publish catalog data and
+> artwork separately; do not assume either is licensed, do not publish, and
 > do not download or distribute artwork without authorization. GitHub Pages
 > is recommended, not confirmed; inspect `vite.config.ts`, `package.json`,
 > `public/catalog/one-piece.csv`, and `.github/`, and report what hosting
 > setup is present or missing. Separate rights, deployment configuration,
-> and live verification; report evidence, blockers and the next action
-> without changing the README or publishing. No backend/accounts or MVP 2.
+> and live verification; identify safe preparation that does not publish
+> restricted data, and report evidence, blockers and the next action without
+> changing the README, configuring a remote, or publishing. No backend,
+> accounts or MVP 2. Report back to planning.
 
 ### Discussion log
 
@@ -905,6 +889,7 @@ Ready-to-paste handoff for F7 (investigation only):
 | 2026-12-21 | Fixed F3's stale inventory-success feedback after a failed edit. New inventory operations clear only prior inventory success; failed saves preserve errors, drafts and stored data, and retry succeeds. | Two regression tests passed; lint, type-check, build, 76 unit/component tests, 20 Chromium tests and `git diff --check` passed. The fix was uncommitted when reported and is a small direct commit to `main`; F3 is `Ready for review`. F4 is the next review. |
 | 2026-12-21 | Reviewed F4 and fixed the inventory Variant filter so owned rows match either their source variant or tracked finish without changing printing identity. | The regression failed before the fix and passed afterward; lint, type-check, build, 77 unit/component tests, 20 Chromium tests and `git diff --check` passed. F4 is `Ready for review`; F5 is the next review. |
 | 2026-12-21 | Reviewed F5 and fixed backup/restore rejection of public-catalog `legacyIds`. Optional aliases now round-trip through export, merge, replacement and manual resolution; invalid alias data is rejected without applying inventory. | Lint, type-check, build, 80 unit/component tests, 21 Chromium tests and `git diff --check` passed, including real public-catalog download/restore/reload. F5 is `Ready for review`; F6 is the next review. |
+| 2026-12-21 | Reviewed F6 and fixed post-history quantity validation and empty optional fields in `and`-joined template lines. Invalid selected-card quantities are rejected on save without losing drafts/history; populated fields and existing separators are preserved. | Lint, type-check, build, 83 unit/component tests, 21 Chromium tests and `git diff --check` passed. F6 is `Ready for review`; F7 is the remaining workstream. |
 
 Open question: when GitHub PRs are wanted, which remote should be configured?
 F7 investigation does not need to wait for that decision.
@@ -934,6 +919,8 @@ tests (including the filter regression), 20 Chromium tests and `git diff --check
 After the F5 alias fix, lint, type-check, build, 80 unit/component tests,
 21 Chromium tests (including public-catalog backup/restore/reload) and
 `git diff --check` passed.
+After the F6 post-history and template fixes, lint, type-check, build,
+83 unit/component tests, 21 Chromium tests and `git diff --check` passed.
 These checks do not verify permission to publish data/artwork or a deployed site.
 
 Catalog import expects `cardId` and/or `name`; it recognizes scraper fields
