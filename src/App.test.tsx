@@ -346,6 +346,50 @@ describe('first inventory flow', () => {
     expect(screen.getByRole('heading', { name: 'Another card' })).toBeInTheDocument();
   });
 
+  it('filters owned rows by both source variants and tracked finishes without changing printing identity', async () => {
+    const user = userEvent.setup();
+    const [p1, r1] = parseCatalog(fixture, 'fixture.csv').printings;
+    const manual = { id: 'manual:stable', gameId: 'one-piece', name: 'Manual variant', variantLabel: 'Custom variant', known: false, origin: 'manual' as const };
+    const finishOnly = { ...manual, id: 'manual:finish', name: 'Manual finish', variantLabel: undefined };
+    const rows = [
+      { id: 'foil-p1', printing: p1, quantity: 2, finish: 'Foil' },
+      { id: 'plain-p1', printing: p1, quantity: 3 },
+      { id: 'foil-r1', printing: r1, quantity: 4, finish: 'Foil' },
+      { id: 'manual-variant', printing: manual, quantity: 5 },
+      { id: 'manual-finish', printing: finishOnly, quantity: 6, finish: 'Etched' },
+    ];
+    await saveInventory(rows);
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: 'My Inventory (20)' }));
+    const filters = screen.getByRole('complementary', { name: 'Filters' });
+    const variant = within(filters).getByRole('combobox', { name: 'Variant' });
+    expect(within(variant).getAllByRole('option', { name: 'Foil' })).toHaveLength(1);
+    expect(within(variant).getByRole('option', { name: 'Variant p1' })).toBeInTheDocument();
+    expect(within(variant).getByRole('option', { name: 'Variant r1' })).toBeInTheDocument();
+
+    await user.selectOptions(variant, 'Variant p1');
+    expect(screen.getAllByRole('article')).toHaveLength(2);
+    expect(screen.getByText('Qty: 2')).toBeInTheDocument();
+    expect(screen.getByText('Qty: 3')).toBeInTheDocument();
+    expect(screen.queryByText('Qty: 4')).not.toBeInTheDocument();
+    await user.selectOptions(variant, 'Foil');
+    expect(screen.getAllByRole('article')).toHaveLength(2);
+    expect(screen.getByText('Qty: 2')).toBeInTheDocument();
+    expect(screen.getByText('Qty: 4')).toBeInTheDocument();
+    expect(screen.queryByText('Qty: 3')).not.toBeInTheDocument();
+    await user.selectOptions(variant, 'Variant r1');
+    expect(screen.getAllByRole('article')).toHaveLength(1);
+    expect(screen.getByText('Qty: 4')).toBeInTheDocument();
+    await user.selectOptions(variant, 'Custom variant');
+    expect(screen.getByRole('heading', { name: 'Manual variant' })).toBeInTheDocument();
+    await user.selectOptions(variant, 'Etched');
+    expect(screen.getByRole('heading', { name: 'Manual finish' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(screen.getAllByRole('article')).toHaveLength(5);
+    expect((await readInventory()).sort((left, right) => left.id.localeCompare(right.id)))
+      .toEqual([...rows].sort((left, right) => left.id.localeCompare(right.id)));
+  });
+
   it('shows readable sets for structured imports and previously stored raw catalog entries', async () => {
     const user = userEvent.setup();
     const sets = [
