@@ -29,7 +29,7 @@ export type InventoryRestorePreview = {
 };
 
 const rowKeys = ['id', 'printing', 'quantity', 'language', 'condition', 'finish', 'location', 'notes'];
-const printingKeys = ['id', 'gameId', 'cardId', 'sourceCardId', 'name', 'cardText', 'setId', 'setLabel', 'sourceSet', 'sourceVariantId', 'variantLabel', 'imageReference', 'known', 'origin', 'sourceFiles'];
+const printingKeys = ['id', 'gameId', 'cardId', 'sourceCardId', 'name', 'cardText', 'setId', 'setLabel', 'sourceSet', 'sourceVariantId', 'variantLabel', 'imageReference', 'known', 'origin', 'sourceFiles', 'legacyIds'];
 const cardTextKeys = ['classification', 'japaneseName', 'colors', 'cost', 'life', 'power', 'counter', 'effect', 'trigger', 'language', 'sourceUrl'];
 
 function object(value: unknown, at: string): Record<string, unknown> {
@@ -63,6 +63,12 @@ function optionalStrings(value: unknown, at: string): string[] | undefined {
   if (value === undefined) return undefined;
   if (!Array.isArray(value) || !value.every((entry) => typeof entry === 'string')) throw new Error(`${at} must be an array of strings.`);
   return [...value];
+}
+
+function legacyIds(value: unknown, at: string): string[] | undefined {
+  const ids = optionalStrings(value, at);
+  if (ids?.some((id) => !id.trim())) throw new Error(`${at} must contain only non-empty strings.`);
+  return ids;
 }
 
 function timestamp(value: unknown, at: string): string {
@@ -118,6 +124,7 @@ function readPrinting(value: unknown, at: string): Printing {
     variantLabel: optionalString(data.variantLabel, `${at}.variantLabel`),
     imageReference: optionalString(data.imageReference, `${at}.imageReference`),
     sourceFiles: optionalStrings(data.sourceFiles, `${at}.sourceFiles`),
+    ...(data.legacyIds !== undefined && { legacyIds: legacyIds(data.legacyIds, `${at}.legacyIds`) }),
   };
 }
 

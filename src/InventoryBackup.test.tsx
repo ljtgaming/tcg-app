@@ -63,6 +63,49 @@ describe('InventoryBackup component', () => {
     expect(onApply).toHaveBeenCalledTimes(2);
   });
 
+  it('preserves public-style aliases through export and restore and rejects an invalid alias without applying', async () => {
+    const user = userEvent.setup();
+    const aliases = ['unknown:legacy', 'catalog:flat'];
+    const owned = { ...row(), printing: { ...row().printing, id: 'catalog:current', origin: 'catalog' as const, legacyIds: aliases } };
+    const onApply = vi.fn().mockResolvedValue(undefined);
+    const create = vi.fn(() => 'blob:backup');
+    vi.stubGlobal('URL', { createObjectURL: create, revokeObjectURL: () => {} });
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    const view = render(<InventoryBackup rows={[owned]} onApply={onApply} />);
+    await user.click(screen.getByRole('button', { name: 'Export inventory' }));
+    expect(create).toHaveBeenCalledOnce();
+    expect(screen.getByRole('status')).toHaveTextContent('download started');
+    const invalid = { version: 1, exportedAt: timestamp, rows: [owned, { ...row('invalid'), printing: { ...row().printing, legacyIds: [3] } }] };
+    importFile(JSON.stringify(invalid));
+    expect(await screen.findByRole('alert')).toHaveTextContent('legacyIds');
+    expect(screen.queryByText('Import preview')).not.toBeInTheDocument();
+    expect(onApply).not.toHaveBeenCalled();
+    expect(owned.printing.legacyIds).toEqual(aliases);
+    view.rerender(<InventoryBackup rows={[]} onApply={onApply} />);
+    importFile(serializeInventoryBackup([owned], timestamp));
+    await screen.findByText('Import preview');
+    await user.click(screen.getByRole('button', { name: 'Apply import' }));
+    expect(await screen.findByText('Inventory merged and saved.')).toBeInTheDocument();
+    expect(onApply).toHaveBeenLastCalledWith([owned]);
+  });
+
+  it('shows alias-only conflicts and preserves current aliases during manual resolution', async () => {
+    const user = userEvent.setup();
+    const current = { ...row(), printing: { ...row().printing, legacyIds: ['unknown:legacy'] } };
+    const onApply = vi.fn().mockResolvedValue(undefined);
+    render(<InventoryBackup rows={[current]} onApply={onApply} />);
+    importFile(serializeInventoryBackup([row()], timestamp));
+    await screen.findByText('Import preview');
+    expect(screen.getByText('Printing aliases', { selector: 'dt' })).toBeInTheDocument();
+    expect(screen.getByText('Current: unknown:legacy', { exact: false })).toBeInTheDocument();
+    await user.click(screen.getByRole('radio', { name: 'Edit manually' }));
+    await user.clear(screen.getByLabelText('Quantity'));
+    await user.type(screen.getByLabelText('Quantity'), '7');
+    await user.click(screen.getByRole('button', { name: 'Apply import' }));
+    expect(await screen.findByText('Inventory merged and saved.')).toBeInTheDocument();
+    expect(onApply).toHaveBeenLastCalledWith([{ ...current, quantity: 7 }]);
+  });
+
   it('allows manual quantity edits and requires confirmation for replacement', async () => {
     const user = userEvent.setup();
     const onApply = vi.fn().mockResolvedValue(undefined);

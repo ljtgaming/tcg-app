@@ -78,6 +78,7 @@ function differences(current: InventoryRow, imported: InventoryRow) {
     }),
     ['Card text', current.printing.cardText, imported.printing.cardText],
     ['Source files', current.printing.sourceFiles, imported.printing.sourceFiles],
+    ['Printing aliases', current.printing.legacyIds, imported.printing.legacyIds],
   ];
   return fields.filter(([, left, right]) => valueKey(left) !== valueKey(right));
 }

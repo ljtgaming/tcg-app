@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { InventoryRow, Printing } from './model';
+import { parseCatalog } from './catalog';
+import publicCatalog from '../public/catalog/one-piece.csv?raw';
 import {
   applyInventoryRestore, createInventoryBackup, inventoryBackupLastExportKey, parseInventoryBackup,
   previewInventoryRestore, readLastInventoryExport, recordInventoryExport, serializeInventoryBackup, validateInventoryRows,
@@ -27,6 +29,23 @@ describe('inventory backup data', () => {
     expect(parseInventoryBackup(serialized).rows[0].printing.cardText?.trigger).toBe('A trigger');
   });
 
+  it('round trips public catalog aliases through export, merge and replacement', () => {
+    const catalogPrinting = parseCatalog(publicCatalog, 'public:one-piece.csv').printings.find((entry) => entry.cardId === 'EB01-009' && entry.sourceVariantId === 'p1');
+    if (!catalogPrinting?.legacyIds?.length) throw new Error('Expected a public catalog printing with aliases.');
+    const owned = row('public', 3, { printing: catalogPrinting });
+    const serialized = serializeInventoryBackup([owned], timestamp);
+    expect(JSON.parse(serialized).rows[0].printing.legacyIds).toEqual(catalogPrinting.legacyIds);
+    const restored = parseInventoryBackup(serialized).rows;
+    expect(restored).toEqual([owned]);
+    expect(applyInventoryRestore([], previewInventoryRestore([], restored))).toEqual([owned]);
+    expect(applyInventoryRestore([row()], previewInventoryRestore([row()], restored, 'replace'))).toEqual([owned]);
+    expect(applyInventoryRestore([owned], previewInventoryRestore([owned], restored))).toEqual([owned]);
+    expect(previewInventoryRestore([owned], restored)).toMatchObject({ unchanged: 1, conflicts: 0 });
+    const edited = { ...owned, quantity: 4 };
+    expect(applyInventoryRestore([owned], previewInventoryRestore([owned], [edited]), { public: { choice: 'edit-manually', edited } })).toEqual([edited]);
+    expect(createInventoryBackup([row('empty', 1, { printing: { ...printing, legacyIds: [] } })], timestamp).rows[0].printing.legacyIds).toEqual([]);
+  });
+
   it('rejects invalid files and every invalid row before exposing a preview', () => {
     const invalid = [
       ['{', /Invalid JSON/], ['[]', /must be an object/],
@@ -37,6 +56,9 @@ describe('inventory backup data', () => {
       [JSON.stringify({ version: 1, exportedAt: timestamp, rows: [row(), row()] }), /duplicates/],
       [JSON.stringify({ version: 1, exportedAt: timestamp, rows: [row(), row('row-2', 2, { printing: { ...printing, origin: 'catalog' } })] }), /reuses printing ID/],
       [JSON.stringify({ version: 1, exportedAt: timestamp, rows: [row(), { ...row('row-2', 2), printing: { ...printing, cardText: { colors: [3] } } }] }), /array of strings/],
+      [JSON.stringify({ version: 1, exportedAt: timestamp, rows: [row(), { ...row('row-2', 2), printing: { ...printing, legacyIds: 'alias' } }] }), /legacyIds.*array of strings/],
+      [JSON.stringify({ version: 1, exportedAt: timestamp, rows: [row(), { ...row('row-2', 2), printing: { ...printing, legacyIds: [3] } }] }), /legacyIds.*array of strings/],
+      [JSON.stringify({ version: 1, exportedAt: timestamp, rows: [row(), { ...row('row-2', 2), printing: { ...printing, legacyIds: [' '] } }] }), /legacyIds.*non-empty/],
     ] as const;
     for (const [text, error] of invalid) expect(() => parseInventoryBackup(text)).toThrow(error);
     expect(() => validateInventoryRows([{ ...row(), printing: { ...printing, known: undefined } }])).toThrow(/known/);

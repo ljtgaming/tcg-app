@@ -96,6 +96,41 @@ test('an exported inventory can be previewed and restored after removal', async 
   await expect(page.getByText('Roundtrip card')).toBeVisible();
 });
 
+test('public catalog printing aliases survive an inventory download and restore', async ({ page }) => {
+  await page.unroute('**/catalog/one-piece.csv');
+  await page.reload();
+  await page.getByRole('searchbox').fill('EB01-009');
+  await page.getByRole('button', { name: 'Add Just Shut Up and Come with Us!!!! Variant p1' }).click();
+  await page.getByRole('radio', { name: 'Confirm this exact printing' }).check();
+  await page.getByRole('button', { name: 'Save to inventory' }).click();
+  await page.getByRole('button', { name: 'My Inventory (1)' }).click();
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export inventory' }).click();
+  const path = await (await download).path();
+  if (!path) throw new Error('The downloaded backup was unavailable.');
+  const backup = await readFile(path);
+  const data = JSON.parse(backup.toString());
+  expect(data.version).toBe(1);
+  expect(data.rows[0].printing.legacyIds).toEqual(expect.arrayContaining([expect.stringMatching(/^unknown:/)]));
+  await page.getByRole('button', { name: /Remove Just Shut Up/ }).click();
+  await page.getByRole('button', { name: 'Confirm removal' }).click();
+  await expect(page.getByText('No cards owned yet')).toBeVisible();
+  await page.getByLabel('Import inventory').setInputFiles({ name: 'restore.json', mimeType: 'application/json', buffer: backup });
+  await expect(page.getByRole('heading', { name: 'Import preview' })).toBeVisible();
+  await page.getByRole('button', { name: 'Apply import' }).click();
+  await expect(page.getByRole('region', { name: 'Owned cards' }).getByText('Qty: 1')).toBeVisible();
+  await page.reload();
+  await page.getByRole('button', { name: 'My Inventory (1)' }).click();
+  const restoredDownload = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Export inventory' }).click();
+  const restoredPath = await (await restoredDownload).path();
+  if (!restoredPath) throw new Error('The restored backup was unavailable.');
+  expect(JSON.parse((await readFile(restoredPath)).toString()).rows).toEqual(data.rows);
+  await page.getByLabel('Import inventory').setInputFiles({ name: 'invalid.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ ...data, rows: [{ ...data.rows[0], printing: { ...data.rows[0].printing, legacyIds: [3] } }] })) });
+  await expect(page.getByRole('region', { name: 'Inventory backup and restore' }).getByRole('alert')).toContainText('legacyIds');
+  await expect(page.getByRole('region', { name: 'Owned cards' }).getByText('Qty: 1')).toBeVisible();
+});
+
 test('selling posts and backup controls fit a narrow mobile viewport', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 650 });
   await page.getByRole('button', { name: 'Selling posts' }).click();
