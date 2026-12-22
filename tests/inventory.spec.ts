@@ -11,7 +11,7 @@ for (const viewport of [{ width: 375, height: 600 }, { width: 1280, height: 800 
     await page.goto('/');
     await expect(page.getByText('No catalog loaded')).toBeVisible();
     await page.getByRole('button', { name: 'Manual entry' }).click();
-    await page.getByLabel('Custom card name').fill('Editable card');
+    await page.getByLabel('Card name', { exact: true }).fill('Editable card');
     await page.getByRole('button', { name: 'Continue to quantity' }).click();
     await page.getByLabel('Quantity').fill('2');
     await page.getByLabel('Storage location').fill('Binder');
@@ -31,7 +31,7 @@ for (const viewport of [{ width: 375, height: 600 }, { width: 1280, height: 800 
     await dialog.getByRole('button', { name: 'Save changes' }).click();
     await expect(dialog.getByRole('alert')).toHaveText('Quantity must be a positive whole number.');
     await dialog.getByLabel('Quantity').fill('4');
-    await dialog.getByLabel('Language').fill('Japanese');
+    await dialog.getByLabel('Language').selectOption('JP');
     await dialog.getByLabel('Condition').fill('Near Mint');
     await dialog.getByLabel('Finish / variant').fill('Foil');
     await dialog.getByLabel('Storage location').fill('Box');
@@ -76,16 +76,18 @@ test('catalog variants and manual inventory survive a real browser reload', asyn
   await expect(page.getByText('No catalog loaded')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Import / refresh catalog' })).toHaveAttribute('aria-expanded', 'true');
   await page.getByLabel('Import catalog CSV').setInputFiles('src/fixtures/catalog.csv');
-  await expect(page.getByRole('heading', { name: 'Monkey.D.Luffy' })).toHaveCount(2);
+  await expect(page.getByRole('heading', { name: 'Monkey.D.Luffy' })).toHaveCount(1);
   await page.getByRole('searchbox').fill('OP16-015');
-  await page.getByRole('button', { name: 'Add Monkey.D.Luffy Variant r1' }).click();
+  await page.getByRole('button', { name: 'View details for Monkey.D.Luffy (OP16-015, Variant p1)' }).click();
+  await page.getByRole('button', { name: /Show artwork 2: r1/ }).click();
+  await page.getByRole('button', { name: 'Add to inventory' }).click();
   await page.getByRole('radio', { name: 'Confirm this exact printing' }).check();
   await page.getByLabel('Quantity').fill('2');
   await page.getByRole('button', { name: 'Save to inventory' }).click();
   await expect(page.getByText('Saved to inventory on this browser.')).toBeVisible();
   await page.getByRole('button', { name: 'Manual entry' }).click();
   await expect(page.getByRole('heading', { name: 'Manual entry' })).toBeFocused();
-  await page.getByLabel('Custom card name').fill('Handwritten card');
+  await page.getByLabel('Card name', { exact: true }).fill('Handwritten card');
   await page.getByRole('button', { name: 'Continue to quantity' }).click();
   await page.getByRole('button', { name: 'Save to inventory' }).click();
   await expect(page.getByRole('button', { name: 'My Inventory (3)' })).toBeVisible();
@@ -97,7 +99,7 @@ test('catalog variants and manual inventory survive a real browser reload', asyn
   await expect(page.getByText('Handwritten card')).toBeVisible();
   await expect(page.getByRole('region', { name: 'Owned cards' }).getByText('Variant r1', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Catalog' }).click();
-  await expect(page.getByRole('heading', { name: 'Monkey.D.Luffy' })).toHaveCount(2);
+  await expect(page.getByRole('heading', { name: 'Monkey.D.Luffy' })).toHaveCount(1);
   await expect(page.getByRole('button', { name: 'Import / refresh catalog' })).toHaveAttribute('aria-expanded', 'false');
 });
 
@@ -142,25 +144,25 @@ test('the real public catalog expands printings and refresh preserves saved owne
   const search = page.getByRole('searchbox');
   await search.fill('EB01-009');
   const cards = page.getByRole('article');
-  await expect(cards).toHaveCount(3);
+  await expect(cards).toHaveCount(2);
   await expect(cards.nth(0)).toContainText('-ONE PIECE CARD THE BEST vol.2- [PRB-02]');
-  await expect(cards.nth(1)).toContainText('Variant r1');
-  await expect(cards.nth(2)).toContainText('-Memorial Collection- [EB-01]');
-  await cards.nth(2).getByRole('button', { name: 'Add Just Shut Up and Come with Us!!!! Standard / unspecified variant' }).click();
+  await expect(cards.nth(0)).toContainText('2 printings');
+  await expect(cards.nth(1)).toContainText('-Memorial Collection- [EB-01]');
+  await cards.nth(1).getByRole('button', { name: 'Add Just Shut Up and Come with Us!!!! Standard / unspecified variant to inventory' }).click();
   await page.getByRole('radio', { name: 'Confirm this exact printing' }).check();
   await page.getByRole('button', { name: 'Save to inventory' }).click();
   await expect(page.getByRole('button', { name: 'My Inventory (1)' })).toBeVisible();
   await page.getByRole('button', { name: 'Import / refresh catalog' }).click();
   await page.getByRole('button', { name: 'Refresh public catalog' }).click();
   await expect(page.getByText('Loaded 5256 printing(s) from the public catalog. Existing inventory was not changed.')).toBeVisible();
-  await expect(cards.nth(2).getByText('1 owned')).toBeVisible();
+  await expect(cards.nth(1).getByText('1 owned')).toBeVisible();
   expect(requests).toBe(2);
   await page.reload();
   await expect(page.getByRole('button', { name: 'My Inventory (1)' })).toBeVisible();
   expect(requests).toBe(2);
   await page.getByRole('searchbox').fill('EB01-009');
-  await expect(page.getByRole('article')).toHaveCount(3);
-  await expect(page.getByRole('article').nth(2).getByText('1 owned')).toBeVisible();
+  await expect(page.getByRole('article')).toHaveCount(2);
+  await expect(page.getByRole('article').nth(1).getByText('1 owned')).toBeVisible();
 });
 
 test('blocked official artwork offers a direct link without requesting the image', async ({ page }) => {
@@ -169,7 +171,7 @@ test('blocked official artwork offers a direct link without requesting the image
   await page.goto('/');
   await expect(page.getByText('No catalog loaded')).toBeVisible();
   await page.getByLabel('Import catalog CSV').setInputFiles('src/fixtures/catalog.csv');
-  await expect(page.getByRole('heading', { name: 'Monkey.D.Luffy' })).toHaveCount(2);
+  await expect(page.getByRole('heading', { name: 'Monkey.D.Luffy' })).toHaveCount(1);
   const link = page.getByRole('link', { name: /Open official image for Monkey.D.Luffy.*Variant p1/ });
   await expect(link).toHaveAttribute('href', 'https://asia-en.onepiece-cardgame.com/images/cardlist/card/OP16-015_p1.png');
   await expect(link).toBeVisible();
@@ -199,7 +201,7 @@ for (const viewport of [{ width: 375, height: 760 }, { width: 1280, height: 800 
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.getByLabel('Import catalog CSV').setInputFiles('src/fixtures/catalog.csv');
-    await expect(page.getByRole('heading', { name: 'Monkey.D.Luffy' })).toHaveCount(2);
+    await expect(page.getByRole('heading', { name: 'Monkey.D.Luffy' })).toHaveCount(1);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });
 }
@@ -284,7 +286,7 @@ for (const viewport of [{ width: 375, height: 480 }, { width: 800, height: 480 }
     await page.getByLabel('Import catalog CSV').setInputFiles('src/fixtures/catalog.csv');
     const search = page.getByRole('searchbox');
     await search.fill('OP16-015');
-    const add = page.getByRole('button', { name: 'Add Monkey.D.Luffy Variant p1' });
+    const add = page.getByRole('button', { name: 'Add Monkey.D.Luffy Variant p1 to inventory' });
     await add.scrollIntoViewIfNeeded();
     const scroll = await page.evaluate(() => window.scrollY);
     await add.click();
@@ -317,7 +319,7 @@ for (const viewport of [{ width: 375, height: 480 }, { width: 800, height: 480 }
     expect(await manualDialog.locator('.entry-content').evaluate((element) => { element.scrollTop = element.scrollHeight; return element.scrollTop; })).toBeGreaterThan(0);
     await expect(manualDialog.getByRole('button', { name: 'Close' })).toBeInViewport();
     await expect(continueButton).toBeInViewport();
-    await manualDialog.getByLabel('Custom card name').fill('Draft');
+    await manualDialog.getByLabel('Card name', { exact: true }).fill('Draft');
     await continueButton.click();
     const draft = page.getByRole('dialog', { name: 'Add Draft' });
     await expect(draft.getByRole('heading', { name: 'Add Draft' })).toBeFocused();

@@ -187,11 +187,11 @@ export function printingInventory(rows: InventoryRow[], printing: Printing): Inv
   return rows.filter((row) => samePrinting(row.printing, printing) || (unknownId !== undefined && (row.printing.id === unknownId || Boolean(printing.legacyIds?.includes(row.printing.id) && row.printing.id.startsWith('unknown:')))));
 }
 
-export function relatedPrintings(catalog: Catalog | undefined, printing: Printing): Printing[] {
+export function relatedPrintings(catalog: Catalog | undefined, printing: Printing, includeSelected = false): Printing[] {
   if (printing.origin !== 'catalog' || !printing.cardId) return [];
   const cardId = printing.cardId.toLowerCase();
   return (catalog?.printings || []).filter((other) =>
-    other.gameId === printing.gameId && other.cardId?.toLowerCase() === cardId && !samePrinting(other, printing)
+    other.gameId === printing.gameId && other.cardId?.toLowerCase() === cardId && (includeSelected || !samePrinting(other, printing))
     && (printing.id.startsWith('unknown:') ? unknownPrintingId(other) !== printing.id && !other.legacyIds?.includes(printing.id) : true));
 }
 

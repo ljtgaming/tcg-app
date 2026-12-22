@@ -1,11 +1,12 @@
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { parseCatalog } from './catalog';
 import type { Catalog, InventoryRow } from './model';
 import { readCatalog, readInventory, saveCatalog, saveInventory } from './storage';
 import {
-  createSellingPostRecord, defaultSellingPostTemplate, deleteSellingPost, emptySellingPost,
-  generateSellingPost, readSellingPostData, saveSellingPost, saveSellingPostTemplate,
-  searchSellingPostCatalog, selectSellingPostCard, sellingPostCard,
+  createSellingPostRecord, defaultSellingPostTemplate, defaultSellingPostTemplateId, deleteNamedSellingPostTemplate,
+  deleteSellingPost, emptySellingPost, generateSellingPost, readSellingPostData, saveNamedSellingPostTemplate,
+  saveSellingPost, saveSellingPostTemplate, searchSellingPostCatalog, selectSellingPostCard,
+  selectSellingPostTemplate, sellingPostCard, sellingPostTemplatePresets,
 } from './selling-posts';
 
 const catalog = parseCatalog('cardId,name,set,variant\nOP01-001,Zoro,Romance Dawn,Foil\nOP01-001,Zoro,Romance Dawn,Standard\nOP02-001,Unknown,Unknown Set,', 'cards.csv');
@@ -13,8 +14,31 @@ const catalog = parseCatalog('cardId,name,set,variant\nOP01-001,Zoro,Romance Daw
 beforeEach(async () => {
   const data = await readSellingPostData();
   for (const post of data.history) await deleteSellingPost(post.id);
+  for (const template of data.templates) await deleteNamedSellingPostTemplate(template.id);
   await saveSellingPostTemplate(defaultSellingPostTemplate);
+  await selectSellingPostTemplate(defaultSellingPostTemplateId);
 });
+
+function deleteSellingDatabase(): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.deleteDatabase('tcg-selling-posts');
+    request.onsuccess = () => resolve();
+    request.onerror = () => reject(request.error);
+  });
+}
+
+function createLegacySellingDatabase(template: string, history: ReturnType<typeof createSellingPostRecord>): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open('tcg-selling-posts', 1);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      db.createObjectStore('settings').put(template, 'default-template');
+      db.createObjectStore('history', { keyPath: 'id' }).put(history);
+    };
+    request.onsuccess = () => { request.result.close(); resolve(); };
+    request.onerror = () => reject(request.error);
+  });
+}
 
 describe('selling posts', () => {
   it('finds distinct catalog printings and does not mutate catalog or inventory', async () => {
@@ -113,5 +137,60 @@ describe('selling posts', () => {
   it('accepts unowned catalog cards and does not require an inventory dependency', () => {
     const standalone: Catalog = { printings: [catalog.printings[0]], sources: [], updatedAt: '' };
     expect(sellingPostCard(searchSellingPostCatalog(standalone, 'Zoro')[0])).toMatchObject({ printingId: standalone.printings[0].id, quantity: 1, price: '' });
+  });
+
+  it('migrates the v1 default and history without loss and keeps the default independent of named templates', async () => {
+    await deleteSellingDatabase();
+    const draft = selectSellingPostCard(emptySellingPost(), catalog.printings[0]);
+    const legacyTemplate = '{{title}}\n{{cards}}\nLegacy footer';
+    const history = createSellingPostRecord(draft, 'Legacy history', legacyTemplate);
+    await createLegacySellingDatabase(legacyTemplate, history);
+    expect(await readSellingPostData()).toEqual({ template: legacyTemplate, templates: [], selectedTemplateId: defaultSellingPostTemplateId, history: [history] });
+    const named = await saveNamedSellingPostTemplate({ name: 'My sale', template: '{{cards}}' });
+    expect(await readSellingPostData()).toMatchObject({ template: legacyTemplate, templates: [named], selectedTemplateId: named.id, history: [history] });
+    await saveSellingPostTemplate('Default updated {{cards}}');
+    await deleteNamedSellingPostTemplate(named.id);
+    expect(await readSellingPostData()).toMatchObject({ template: 'Default updated {{cards}}', templates: [], selectedTemplateId: defaultSellingPostTemplateId, history: [history] });
+  });
+
+  it('creates, edits, selects and deletes named templates without saving history or changing inventory', async () => {
+    await saveCatalog(catalog);
+    const inventory = [{ id: 'owned', printing: catalog.printings[0], quantity: 2 }];
+    await saveInventory(inventory);
+    const single = await saveNamedSellingPostTemplate({ name: 'Single card', template: sellingPostTemplatePresets[0].template });
+    const bundle = await saveNamedSellingPostTemplate({ name: 'Bundle', template: sellingPostTemplatePresets[1].template });
+    expect(single.id).not.toBe(bundle.id);
+    expect((await readSellingPostData()).templates).toEqual([bundle, single]);
+    expect((await readSellingPostData()).selectedTemplateId).toBe(bundle.id);
+    await selectSellingPostTemplate(single.id);
+    expect((await readSellingPostData()).selectedTemplateId).toBe(single.id);
+    const edited = await saveNamedSellingPostTemplate({ ...single, name: 'Weekend single', template: '{{cards}}\nUpdated' });
+    expect(edited).toEqual({ ...single, name: 'Weekend single', template: '{{cards}}\nUpdated' });
+    expect((await readSellingPostData()).templates).toEqual([bundle, edited]);
+    await deleteNamedSellingPostTemplate(edited.id);
+    expect((await readSellingPostData()).selectedTemplateId).toBe(defaultSellingPostTemplateId);
+    expect((await readSellingPostData()).templates).toEqual([bundle]);
+    expect((await readSellingPostData()).history).toEqual([]);
+    expect(await readInventory()).toEqual(inventory);
+    expect(await readCatalog()).toEqual(catalog);
+  });
+
+  it('rejects invalid, duplicate and missing named templates and surfaces storage failures without overwriting data', async () => {
+    const saved = await saveNamedSellingPostTemplate({ name: 'Sale', template: '{{cards}}' });
+    await expect(saveNamedSellingPostTemplate({ name: ' ', template: '{{cards}}' })).rejects.toThrow('Enter a name');
+    await expect(saveNamedSellingPostTemplate({ name: ' sale ', template: '{{cards}}' })).rejects.toThrow('already exists');
+    await expect(saveNamedSellingPostTemplate({ name: 'Invalid', template: '{{invalid}}' })).rejects.toThrow('Unknown template field');
+    await expect(saveNamedSellingPostTemplate({ id: 'missing', name: 'Missing', template: '{{cards}}' })).rejects.toThrow('no longer exists');
+    await expect(selectSellingPostTemplate('missing')).rejects.toThrow('no longer exists');
+    await expect(deleteNamedSellingPostTemplate(defaultSellingPostTemplateId)).rejects.toThrow('Only saved named');
+    expect((await readSellingPostData()).templates).toEqual([saved]);
+    const open = vi.spyOn(indexedDB, 'open').mockImplementationOnce(() => { throw new Error('Template storage failed'); });
+    await expect(saveNamedSellingPostTemplate({ name: 'Fail', template: '{{cards}}' })).rejects.toThrow('Template storage failed');
+    open.mockRestore();
+    expect((await readSellingPostData()).templates).toEqual([saved]);
+    expect((await readSellingPostData()).selectedTemplateId).toBe(saved.id);
+    await selectSellingPostTemplate(sellingPostTemplatePresets[1].id);
+    expect((await readSellingPostData()).selectedTemplateId).toBe(sellingPostTemplatePresets[1].id);
+    expect((await readSellingPostData()).templates).toEqual([saved]);
   });
 });

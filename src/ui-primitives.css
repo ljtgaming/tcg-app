@@ -1,0 +1,20 @@
+:where(.ui-card-art) { position: relative; min-width: 0; height: 125px; display: grid; place-items: center; overflow: hidden; background: radial-gradient(ellipse at 50% 110%, #3b5480 0%, #263652 37%, #19283e 75%); border-bottom: 1px solid var(--border, #2a3b52); }
+:where(.ui-card-art)::before { content: ''; position: absolute; inset: 0; background: repeating-linear-gradient(135deg, transparent 0 14px, #7d9fd012 14px 15px); }
+:where(.ui-card-art) .card-art-fallback { position: relative; z-index: 1; display: grid; justify-items: center; gap: .25rem; color: #a8c3ee; font-size: .58rem; font-weight: 700; letter-spacing: .12em; }
+:where(.ui-card-art) .card-art-fallback svg { width: 37px; height: 37px; opacity: .8; }
+:where(.ui-card-art) img { position: absolute; z-index: 1; width: 100%; height: 100%; object-fit: contain; padding: .3rem; background: #17243a; }
+:where(.ui-card-art) .card-art-open { position: absolute; z-index: 2; inset: 0; width: 100%; height: 100%; padding: 0; border: 0; background: transparent; }
+:where(.ui-card-art):has(.card-art-source) .card-art-fallback { transform: translateY(-16px); gap: .1rem; }
+:where(.ui-card-art):has(.card-art-source) .card-art-fallback svg { width: 26px; height: 26px; }
+:where(.ui-card-art) .card-art-source { position: absolute; z-index: 3; bottom: 0; display: flex; align-items: center; min-height: 44px; padding: 0 .3rem; color: var(--accent-strong, #9dc0ff); font-size: .65rem; }
+:where(.ui-card-art) .card-art-open:focus-visible { outline: 2px solid var(--warning, #ffcc79); outline-offset: -3px; }
+.ui-visually-hidden { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+.ui-quantity { min-width: 0; }
+.ui-quantity label { display: block; }
+.ui-quantity input { display: block; margin-top: .3rem; }
+.ui-quantity input[aria-invalid="true"] { border-color: #ffb2ad; }
+.ui-quantity-error { display: block; margin-top: .3rem; color: #ffb2ad; font-size: .8rem; overflow-wrap: anywhere; }
+.ui-printing-summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: .15rem .2rem; min-width: 0; overflow-wrap: anywhere; }
+.ui-printing-summary > * { min-width: 0; }
+.ui-printing-summary .printing-summary-id { color: var(--accent, #79a8ff); }
+.ui-printing-summary .printing-summary-set, .ui-printing-summary .printing-summary-variant { color: var(--muted, #a0aec3); }

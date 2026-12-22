@@ -6,6 +6,8 @@ import fixture from './fixtures/catalog.csv?raw';
 import { parseCatalog, unknownPrinting } from './catalog';
 import { readCatalog, readInventory, saveCatalog, saveInventory } from './storage';
 import * as storage from './storage';
+import * as camera from './camera-entry';
+import * as review from './camera-review';
 
 function variantCsv(variants: object[], top: object = {}): string {
   const row = { cardId: 'X', name: 'Example', sourceCardId: 'X', sourceVariantId: '', cardset: 'Base set', ...top, variants: JSON.stringify(variants) };
@@ -21,6 +23,125 @@ beforeEach(async () => {
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
 describe('first inventory flow', () => {
+  it('uses catalog lookup in manual entry while preserving explicit printing confirmation', async () => {
+    const user = userEvent.setup();
+    await saveCatalog(parseCatalog(fixture, 'fixture.csv'));
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: 'Manual entry' }));
+    await user.type(screen.getByLabelText('Card name'), 'Monkey.D.Luffy');
+    await user.click(screen.getByRole('button', { name: 'Select Monkey.D.Luffy (OP16-015)' }));
+    await user.click(screen.getByRole('button', { name: /Select variant r1/ }));
+    expect(screen.getByText('Set: -THE TIME OF BATTLE- [OP-16]')).toBeInTheDocument();
+    expect(screen.getByText('Variant: r1')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Change printing' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Continue to quantity' }));
+    const entry = screen.getByRole('dialog', { name: 'Add Monkey.D.Luffy' });
+    expect(within(entry).getByText(/Variant r1/)).toBeInTheDocument();
+    await user.click(within(entry).getByRole('radio', { name: 'Confirm this exact printing' }));
+    await user.click(within(entry).getByRole('button', { name: 'Save to inventory' }));
+    expect((await readInventory())[0].printing).toMatchObject({ origin: 'catalog', sourceVariantId: 'r1' });
+  });
+
+  it('prefills a photo language suggestion without saving inventory before confirmation', async () => {
+    const user = userEvent.setup();
+    await saveCatalog(parseCatalog(fixture, 'fixture.csv'));
+    const recognize = vi.spyOn(camera, 'recognizeCameraImage').mockResolvedValueOnce('OP16-015\nEnglish\n[On Play] Draw 1 card.');
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: 'Scan cards' }));
+    fireEvent.change(screen.getByLabelText('Upload an image'), { target: { files: [new File(['photo'], 'card.png', { type: 'image/png' })] } });
+    await user.click(await screen.findByRole('button', { name: /Select Monkey.D.Luffy.*Variant p1/ }));
+    const entry = screen.getByRole('dialog', { name: 'Add Monkey.D.Luffy' });
+    expect(within(entry).getByLabelText('Language')).toHaveValue('EN');
+    expect(await readInventory()).toEqual([]);
+    await user.click(within(entry).getByRole('button', { name: 'Close' }));
+    recognize.mockRestore();
+  });
+
+  it('adds a catalog printing to a selling draft without changing inventory', async () => {
+    const user = userEvent.setup();
+    await saveCatalog(parseCatalog(fixture, 'fixture.csv'));
+    render(<App />);
+    expect(screen.queryByRole('button', { name: 'Add to selling post: Monkey.D.Luffy Variant p1' })).not.toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'View details for Monkey.D.Luffy (OP16-015, Variant p1)' }));
+    await user.click(screen.getByRole('button', { name: 'Add to selling post' }));
+    expect(await readInventory()).toEqual([]);
+    await user.click(screen.getByRole('button', { name: 'Selling posts' }));
+    expect(await screen.findByText('Monkey.D.Luffy (OP16-015)')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'My Inventory (0)' })).toBeInTheDocument();
+  });
+
+  it('keeps only the active scanner mounted across tabs and preserves the selling draft', async () => {
+    const user = userEvent.setup();
+    await saveCatalog(parseCatalog(fixture, 'fixture.csv'));
+    const { container } = render(<App />);
+    await user.click(await screen.findByRole('button', { name: 'Selling posts' }));
+    await user.type(screen.getByRole('searchbox', { name: 'Search catalog for a post' }), 'OP16-015');
+    await user.click(screen.getByRole('button', { name: /Select Monkey.D.Luffy.*p1/ }));
+    await user.click(screen.getByRole('button', { name: 'Scan cards' }));
+    expect(container.querySelectorAll('input[aria-label="Upload an image"]')).toHaveLength(1);
+    await user.click(screen.getByRole('button', { name: 'Catalog' }));
+    expect(container.querySelectorAll('input[aria-label="Upload an image"]')).toHaveLength(0);
+    await user.click(screen.getByRole('button', { name: 'Scan cards' }));
+    expect(container.querySelectorAll('input[aria-label="Upload an image"]')).toHaveLength(1);
+    await user.click(screen.getByRole('button', { name: 'Selling posts' }));
+    expect(container.querySelectorAll('input[aria-label="Upload an image"]')).toHaveLength(0);
+    expect(screen.getByRole('button', { name: 'Scan cards' })).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByText('Monkey.D.Luffy (OP16-015)')).toBeInTheDocument();
+    expect(await readInventory()).toEqual([]);
+  });
+
+  it('uses the inventory icon on catalog inventory actions without changing their names', async () => {
+    const user = userEvent.setup();
+    await saveCatalog(parseCatalog(fixture, 'fixture.csv'));
+    render(<App />);
+    const action = await screen.findByRole('button', { name: /Add Monkey.D.Luffy.*to inventory/ });
+    expect(action.querySelector('svg')).toBeInTheDocument();
+    expect(action.querySelector('svg path')?.getAttribute('d')).toBe('M3 8h18v13H3zM2 4h20v4H2zM9 12h6');
+    await user.click(screen.getByRole('button', { name: /View details for Monkey.D.Luffy.*p1/ }));
+    const detail = screen.getByRole('dialog');
+    expect(within(detail).getByRole('button', { name: 'Add to inventory' }).querySelector('svg path')?.getAttribute('d')).toBe('M3 8h18v13H3zM2 4h20v4H2zM9 12h6');
+  });
+
+  it('opens shared card details from selling-post search without adding to the draft', async () => {
+    const user = userEvent.setup();
+    await saveCatalog(parseCatalog(fixture, 'fixture.csv'));
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: 'Selling posts' }));
+    await user.type(screen.getByRole('searchbox', { name: 'Search catalog for a post' }), 'OP16-015');
+    const result = await screen.findByRole('button', { name: /Card details for Monkey.D.Luffy.*Variant p1/ });
+    await user.click(result);
+    const detail = screen.getByRole('dialog', { name: 'Monkey.D.Luffy' });
+    expect(within(detail).getByRole('heading', { name: 'Monkey.D.Luffy' })).toHaveFocus();
+    expect(await readInventory()).toEqual([]);
+    await user.keyboard('{Escape}');
+    expect(result).toHaveFocus();
+    await user.click(result);
+    await user.click(screen.getByRole('button', { name: 'Add to selling post' }));
+    expect(await screen.findByText('Monkey.D.Luffy (OP16-015)')).toBeInTheDocument();
+    expect(await readInventory()).toEqual([]);
+  });
+
+  it('saves bulk reviewed cards only after explicit confirmation and language choice', async () => {
+    const user = userEvent.setup();
+    const catalog = parseCatalog(fixture, 'fixture.csv');
+    await saveCatalog(catalog);
+    const printing = catalog.printings[0];
+    const recognition = { text: 'OP16-015\nEnglish', cardIds: ['OP16-015'], matches: [{ printing, match: 'id' as const }] };
+    const scan = vi.spyOn(review, 'reviewCameraImage').mockResolvedValueOnce({ regions: [], items: [{ id: 'r1', regionIds: [], matches: recognition.matches, recognition, quantity: 2, language: 'EN' }] });
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: 'Scan cards' }));
+    await user.click(screen.getByRole('button', { name: 'Multiple cards' }));
+    fireEvent.change(screen.getByLabelText('Upload an image'), { target: { files: [new File(['photo'], 'cards.png', { type: 'image/png' })] } });
+    const row = await screen.findByRole('listitem', { name: 'Card 1' });
+    expect(await readInventory()).toEqual([]);
+    await user.click(within(row).getByRole('radio', { name: 'Confirm this exact printing' }));
+    await user.click(within(row).getByRole('checkbox', { name: /Confirm suggested language/ }));
+    await user.click(screen.getByRole('button', { name: 'Confirm reviewed cards' }));
+    expect(await readInventory()).toEqual([expect.objectContaining({ quantity: 2, language: 'English', printing: expect.objectContaining({ id: printing.id }) })]);
+    expect(screen.getByRole('button', { name: 'Scan cards' })).toHaveFocus();
+    scan.mockRestore();
+  });
+
   it('edits and removes an owned row without changing its printing or browsing state', async () => {
     const user = userEvent.setup();
     const printing = { id: 'manual:stable', gameId: 'one-piece', cardId: 'X', name: 'Owned card', known: false, origin: 'manual' as const };
@@ -48,8 +169,7 @@ describe('first inventory flow', () => {
     expect((await readInventory()).find((row) => row.id === 'first')?.quantity).toBe(2);
     await user.clear(within(dialog).getByLabelText('Quantity'));
     await user.type(within(dialog).getByLabelText('Quantity'), '4');
-    await user.clear(within(dialog).getByLabelText('Language'));
-    await user.type(within(dialog).getByLabelText('Language'), 'Japanese');
+    await user.selectOptions(within(dialog).getByLabelText('Language'), 'JP');
     await user.clear(within(dialog).getByLabelText('Condition'));
     await user.type(within(dialog).getByLabelText('Condition'), 'Lightly Played');
     await user.type(within(dialog).getByLabelText('Finish / variant'), 'Foil');
@@ -183,13 +303,13 @@ describe('first inventory flow', () => {
     await user.click(screen.getByRole('button', { name: 'Catalog' }));
     fireEvent.change(screen.getByLabelText('Import catalog CSV'), { target: { files: [new File([fixture], 'series.csv', { type: 'text/csv' })] } });
     await screen.findByText('Imported 4 printing(s) from series.csv. Existing inventory was not changed.');
-    await user.click(screen.getByRole('button', { name: 'Add Monkey.D.Luffy Variant p1' }));
+    await user.click(screen.getByRole('button', { name: 'Add Monkey.D.Luffy Variant p1 to inventory' }));
     expect(screen.queryByText('Saved to inventory on this browser.')).not.toBeInTheDocument();
     expect(screen.getByText('Imported 4 printing(s) from series.csv. Existing inventory was not changed.')).toBeInTheDocument();
     await user.click(screen.getByRole('radio', { name: 'Confirm this exact printing' }));
     await user.click(screen.getByRole('button', { name: 'Save to inventory' }));
     await screen.findByText('Saved to inventory on this browser.');
-    await user.click(screen.getByRole('button', { name: 'Add Monkey.D.Luffy Variant p1' }));
+    await user.click(screen.getByRole('button', { name: 'Add Monkey.D.Luffy Variant p1 to inventory' }));
     expect(screen.queryByText('Saved to inventory on this browser.')).not.toBeInTheDocument();
   });
 
@@ -233,8 +353,8 @@ describe('first inventory flow', () => {
     const first = render(<App />);
     await screen.findByText('No catalog loaded');
     await user.click(screen.getByRole('button', { name: 'Manual entry' }));
-    await user.type(screen.getByLabelText('Custom card name'), 'My custom card');
-    await user.type(screen.getByLabelText('Language'), 'English');
+    await user.type(screen.getByLabelText('Card name'), 'My custom card');
+    await user.selectOptions(screen.getByLabelText('Language'), 'EN');
     await user.click(screen.getByRole('button', { name: 'Continue to quantity' }));
     await user.clear(screen.getByLabelText('Quantity'));
     await user.type(screen.getByLabelText('Quantity'), '3');
@@ -258,8 +378,11 @@ describe('first inventory flow', () => {
     fireEvent.change(input, { target: { files: [new File([fixture], 'series.csv', { type: 'text/csv' })] } });
     await screen.findAllByText('Monkey.D.Luffy', { selector: 'h3' });
     await user.type(screen.getByRole('searchbox'), 'OP16-015');
-    expect(screen.getAllByText('Monkey.D.Luffy')).toHaveLength(2);
-    await user.click(screen.getByRole('button', { name: 'Add Monkey.D.Luffy Variant r1' }));
+    expect(screen.getAllByText('Monkey.D.Luffy')).toHaveLength(1);
+    expect(screen.queryByRole('button', { name: 'Add Monkey.D.Luffy Variant r1' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'View details for Monkey.D.Luffy (OP16-015, Variant p1)' }));
+    await user.click(screen.getByRole('button', { name: /Show artwork 2: r1/ }));
+    await user.click(screen.getByRole('button', { name: 'Add to inventory' }));
     await user.click(screen.getByRole('button', { name: 'Save to inventory' }));
     expect(screen.getByRole('dialog', { name: 'Add Monkey.D.Luffy' }).querySelector('[role="alert"]')).toHaveTextContent('Confirm the exact printing');
     await user.click(screen.getByRole('radio', { name: 'Confirm this exact printing' }));
@@ -278,7 +401,7 @@ describe('first inventory flow', () => {
     render(<App />);
     await screen.findByText('No catalog loaded');
     await user.click(screen.getByRole('button', { name: 'Manual entry' }));
-    await user.type(screen.getByLabelText('Custom card name'), 'Failure card');
+    await user.type(screen.getByLabelText('Card name'), 'Failure card');
     await user.click(screen.getByRole('button', { name: 'Continue to quantity' }));
     const open = vi.spyOn(storage, 'saveInventory').mockRejectedValueOnce(new Error('Storage quota exceeded.'));
     await user.click(screen.getByRole('button', { name: 'Save to inventory' }));
@@ -294,7 +417,7 @@ describe('first inventory flow', () => {
     await screen.findByText('No catalog loaded');
     fireEvent.change(screen.getByLabelText('Import catalog CSV'), { target: { files: [new File([fixture], 'series.csv', { type: 'text/csv' })] } });
     await screen.findAllByText('Monkey.D.Luffy', { selector: 'h3' });
-    await user.click(screen.getByRole('button', { name: 'Add Monkey.D.Luffy Variant p1' }));
+    await user.click(screen.getByRole('button', { name: 'Add Monkey.D.Luffy Variant p1 to inventory' }));
     await user.click(screen.getByRole('radio', { name: 'Mark printing as unknown' }));
     await user.click(screen.getByRole('button', { name: 'Save to inventory' }));
     await screen.findByText('Saved to inventory on this browser.');
@@ -315,7 +438,7 @@ describe('first inventory flow', () => {
     await user.selectOptions(screen.getByLabelText('Variant'), 'Variant r1');
     expect(screen.getByText('No matching cards')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Clear filters' }));
-    expect(screen.getAllByRole('heading', { name: 'Monkey.D.Luffy' })).toHaveLength(2);
+    expect(screen.getAllByRole('heading', { name: 'Monkey.D.Luffy' })).toHaveLength(1);
   });
 
   it('searches and filters owned cards without hiding other rows after clearing', async () => {
@@ -323,19 +446,19 @@ describe('first inventory flow', () => {
     render(<App />);
     await screen.findByText('No catalog loaded');
     await user.click(screen.getByRole('button', { name: 'Manual entry' }));
-    await user.type(screen.getByLabelText('Custom card name'), 'A card');
-    await user.type(screen.getByLabelText('Language'), 'English');
+    await user.type(screen.getByLabelText('Card name'), 'A card');
+    await user.selectOptions(screen.getByLabelText('Language'), 'EN');
     await user.click(screen.getByRole('button', { name: 'Continue to quantity' }));
     await user.type(screen.getByLabelText('Storage location'), 'Binder');
     await user.click(screen.getByRole('button', { name: 'Save to inventory' }));
     await screen.findByText('Saved to inventory on this browser.');
     await user.click(screen.getByRole('button', { name: 'Manual entry' }));
-    await user.type(screen.getByLabelText('Custom card name'), 'Another card');
+    await user.type(screen.getByLabelText('Card name'), 'Another card');
     await user.click(screen.getByRole('button', { name: 'Continue to quantity' }));
     await user.click(screen.getByRole('button', { name: 'Save to inventory' }));
     await screen.findByText('Saved to inventory on this browser.');
     await user.click(screen.getByRole('button', { name: 'My Inventory (2)' }));
-    await user.selectOptions(screen.getByLabelText('Language'), 'English');
+    await user.selectOptions(screen.getByLabelText('Language'), 'EN');
     expect(screen.getByRole('heading', { name: 'A card' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Another card' })).not.toBeInTheDocument();
     await user.selectOptions(screen.getByLabelText('Location'), 'Binder');
@@ -411,7 +534,7 @@ describe('first inventory flow', () => {
     render(<App />);
     expect(await screen.findByText(`${sets[0].name} · Variant p1`)).toBeInTheDocument();
     expect(screen.getByAltText('')).toHaveAttribute('src', 'https://example.com/EB01-009_p1.png');
-    await user.click(screen.getByRole('button', { name: 'Add Example Variant p1' }));
+    await user.click(screen.getByRole('button', { name: 'Add Example Variant p1 to inventory' }));
     expect(screen.getByText(`EB01-009 · ${sets[0].name} · Variant p1`)).toBeInTheDocument();
     expect(screen.queryByText(/imageUrl/)).not.toBeInTheDocument();
   });
@@ -423,7 +546,7 @@ describe('first inventory flow', () => {
     fireEvent.change(screen.getByLabelText('Import catalog CSV'), { target: { files: [new File([fixture], 'series.csv', { type: 'text/csv' })] } });
     await screen.findAllByText('Monkey.D.Luffy', { selector: 'h3' });
     const links = screen.getAllByRole('link', { name: /Open official image/ });
-    expect(links).toHaveLength(4);
+    expect(links).toHaveLength(3);
     expect(links[0]).toHaveAttribute('href', 'https://asia-en.onepiece-cardgame.com/images/cardlist/card/OP16-015_p1.png');
     expect(links[0]).toHaveAttribute('target', '_blank');
     expect(links[0]).toHaveAttribute('rel', 'noopener noreferrer');
@@ -438,13 +561,13 @@ describe('first inventory flow', () => {
     fireEvent.change(screen.getByLabelText('Import catalog CSV'), { target: { files: [new File([fixture], 'series.csv', { type: 'text/csv' })] } });
     await screen.findAllByText('Monkey.D.Luffy', { selector: 'h3' });
     const images = screen.getAllByAltText('');
-    expect(images).toHaveLength(4);
+    expect(images).toHaveLength(3);
     expect(images[0]).toHaveAttribute('src', 'https://cards.example.com/one-piece/OP16-015_p1.png');
-    expect(images[1]).toHaveAttribute('src', 'https://cards.example.com/one-piece/OP16-015_r1.png');
+    expect(images[1]).toHaveAttribute('src', 'https://cards.example.com/one-piece/OP16-019.png');
     expect(images[0]).toHaveAttribute('loading', 'lazy');
     fireEvent.error(images[0]);
     expect(screen.getByRole('link', { name: /Open official image for Monkey.D.Luffy.*Variant p1/ })).toHaveAttribute('href', 'https://asia-en.onepiece-cardgame.com/images/cardlist/card/OP16-015_p1.png');
-    expect(screen.getAllByAltText('')).toHaveLength(3);
+    expect(screen.getAllByAltText('')).toHaveLength(2);
     expect((await readCatalog())?.printings[0].imageReference).toContain('asia-en.onepiece-cardgame.com');
   });
 
@@ -454,7 +577,7 @@ describe('first inventory flow', () => {
     await screen.findByText('No catalog loaded');
     expect(screen.getByText(/Card image CDN configuration is invalid/)).toHaveTextContent('VITE_CARD_IMAGE_CDN_BASE_URL');
     fireEvent.change(screen.getByLabelText('Import catalog CSV'), { target: { files: [new File([fixture], 'series.csv', { type: 'text/csv' })] } });
-    expect(await screen.findAllByRole('link', { name: /Open official image/ })).toHaveLength(4);
+    expect(await screen.findAllByRole('link', { name: /Open official image/ })).toHaveLength(3);
   });
 
   it('loads the public catalog on first use and reuses it on reload without another fetch', async () => {
@@ -514,7 +637,7 @@ describe('first inventory flow', () => {
     vi.mocked(fetch).mockResolvedValueOnce(new Response(variantCsv(variants, top)));
     await user.click(screen.getByRole('button', { name: 'Refresh public catalog' }));
     expect(await screen.findByText('Loaded 2 printing(s) from the public catalog. Existing inventory was not changed.')).toBeInTheDocument();
-    expect(screen.getAllByRole('heading', { name: 'Example' })).toHaveLength(2);
+    expect(screen.getAllByRole('heading', { name: 'Example' })).toHaveLength(1);
     expect(screen.getByText('5 owned')).toBeInTheDocument();
     expect((await readCatalog())?.printings[0].id).toBe(old.printings[0].id);
     expect((await readInventory()).map((row) => [row.id, row.printing.id, row.quantity])).toEqual([['known', old.printings[0].id, 2], ['unknown', oldUnknown.id, 3]]);
@@ -582,13 +705,21 @@ describe('first inventory flow', () => {
     expect(within(dialog).getByText('Variant p1')).toBeInTheDocument();
     expect(within(dialog).getByText('No copies of this printing are recorded.')).toBeInTheDocument();
     expect(await readInventory()).toEqual([]);
+    const gallery = within(dialog).getByRole('region', { name: 'Printing artwork' });
+    expect(within(gallery).getByRole('button', { name: /Show artwork 1: p1/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(gallery).getByRole('button', { name: /Show artwork 2: r1/ })).toHaveAttribute('aria-pressed', 'false');
+    expect(within(gallery).getByRole('heading', { name: 'Set: -THE TIME OF BATTLE- [OP-16]' })).toBeInTheDocument();
+    expect(within(dialog).queryByRole('heading', { name: 'Other printings' })).not.toBeInTheDocument();
     fireEvent.keyDown(within(dialog).getByRole('heading', { name: 'Monkey.D.Luffy' }), { key: 'Tab', shiftKey: true });
-    expect(within(dialog).getByRole('button', { name: /Variant r1/ })).toHaveFocus();
-    fireEvent.keyDown(within(dialog).getByRole('button', { name: /Variant r1/ }), { key: 'Tab' });
+    expect(within(dialog).getByRole('button', { name: 'Add to selling post' })).toHaveFocus();
+    fireEvent.keyDown(within(dialog).getByRole('button', { name: 'Add to selling post' }), { key: 'Tab' });
     expect(within(dialog).getByRole('button', { name: 'Close' })).toHaveFocus();
     await user.click(within(dialog).getByRole('button', { name: /Variant r1/ }));
     expect(within(dialog).getByText('Variant r1')).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: /Variant p1/ })).toBeInTheDocument();
+    expect(within(gallery).getByRole('button', { name: /Show artwork 2: r1/ })).toHaveAttribute('aria-pressed', 'true');
+    await user.click(within(gallery).getByRole('button', { name: /Show artwork 1: p1/ }));
+    expect(within(gallery).getByRole('button', { name: /Show artwork 1: p1/ })).toHaveAttribute('aria-pressed', 'true');
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(trigger).toHaveFocus();
@@ -728,7 +859,7 @@ describe('first inventory flow', () => {
     render(<App />);
     await screen.findByText('No catalog loaded');
     fireEvent.change(screen.getByLabelText('Import catalog CSV'), { target: { files: [new File([fixture], 'series.csv', { type: 'text/csv' })] } });
-    const add = await screen.findByRole('button', { name: 'Add Monkey.D.Luffy Variant p1' });
+    const add = await screen.findByRole('button', { name: 'Add Monkey.D.Luffy Variant p1 to inventory' });
     await user.type(screen.getByRole('searchbox'), 'OP16-015');
     await user.click(add);
     const dialog = screen.getByRole('dialog', { name: 'Add Monkey.D.Luffy' });
@@ -757,7 +888,7 @@ describe('first inventory flow', () => {
     await user.click(manual);
     let dialog = screen.getByRole('dialog', { name: 'Manual entry' });
     expect(within(dialog).getByRole('heading', { name: 'Manual entry' })).toHaveFocus();
-    await user.type(within(dialog).getByLabelText('Custom card name'), 'Draft');
+    await user.type(within(dialog).getByLabelText('Card name'), 'Draft');
     await user.click(within(dialog).getByRole('button', { name: 'Continue to quantity' }));
     dialog = screen.getByRole('dialog', { name: 'Add Draft' });
     expect(within(dialog).getByRole('heading', { name: 'Add Draft' })).toHaveFocus();
@@ -765,7 +896,7 @@ describe('first inventory flow', () => {
     expect(manual).toHaveFocus();
     expect(await readInventory()).toEqual([]);
     await user.click(manual);
-    expect(screen.getByLabelText('Custom card name')).toHaveValue('');
+    expect(screen.getByLabelText('Card name')).toHaveValue('');
   });
 
   it('shows explicitly unknown and custom inventory without guessing a printing', async () => {
@@ -773,7 +904,7 @@ describe('first inventory flow', () => {
     render(<App />);
     await screen.findByText('No catalog loaded');
     fireEvent.change(screen.getByLabelText('Import catalog CSV'), { target: { files: [new File([fixture], 'series.csv', { type: 'text/csv' })] } });
-    await user.click(await screen.findByRole('button', { name: 'Add Monkey.D.Luffy Variant p1' }));
+    await user.click(await screen.findByRole('button', { name: 'Add Monkey.D.Luffy Variant p1 to inventory' }));
     await user.click(screen.getByRole('radio', { name: 'Mark printing as unknown' }));
     await user.click(screen.getByRole('button', { name: 'Save to inventory' }));
     await screen.findByText('Saved to inventory on this browser.');
@@ -784,7 +915,7 @@ describe('first inventory flow', () => {
     expect(within(dialog).getByText('· Printing unknown')).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Close' }));
     await user.click(screen.getByRole('button', { name: 'Manual entry' }));
-    await user.type(screen.getByLabelText('Custom card name'), 'Custom card');
+    await user.type(screen.getByLabelText('Card name'), 'Custom card');
     await user.click(screen.getByRole('button', { name: 'Continue to quantity' }));
     await user.click(screen.getByRole('button', { name: 'Save to inventory' }));
     await screen.findByText('Saved to inventory on this browser.');

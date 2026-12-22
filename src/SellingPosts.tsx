@@ -1,23 +1,38 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { Catalog, Printing } from './model';
+import { positiveQuantity } from './model';
+import CardPicker from './CardPicker';
+import ScanCards from './ScanCards';
+import SellingPostCardEditor from './SellingPostCardEditor';
+import type { CameraReviewItem } from './camera-review-types';
 import {
-  copySellingPost, createSellingPostRecord, defaultSellingPostTemplate, deleteSellingPost,
-  emptySellingPost, generateSellingPost, readSellingPostData, saveSellingPost,
-  saveSellingPostTemplate, searchSellingPostCatalog, selectSellingPostCard, sellingPostError,
-  sellingPostPrintingLabel,
+  copySellingPost, createSellingPostRecord, defaultSellingPostTemplate, defaultSellingPostTemplateId,
+  deleteNamedSellingPostTemplate, deleteSellingPost, emptySellingPost, generateSellingPost,
+  readSellingPostData, saveNamedSellingPostTemplate, saveSellingPost, saveSellingPostTemplate,
+  selectSellingPostCard, selectSellingPostTemplate, sellingPostCard, sellingPostError, sellingPostTemplatePresets,
 } from './selling-posts';
-import type { SavedSellingPost, SellingPostCard, SellingPostDraft } from './selling-posts';
+import type { SavedSellingPost, SellingPostCard, SellingPostData, SellingPostDraft, SellingPostTemplate } from './selling-posts';
 import './selling-posts.css';
 
-type SellingPostsProps = { catalog?: Catalog };
+type SellingPostsProps = { catalog?: Catalog; queuedPrintings?: Printing[]; onQueued?: (id: string) => void; onDetails?: (printing: Printing, trigger: HTMLButtonElement) => void; active?: boolean; onModalChange?: (open: boolean) => void };
 
-export default function SellingPosts({ catalog }: SellingPostsProps) {
+function templateFor(id: string, data: Pick<SellingPostData, 'template' | 'templates'>): SellingPostTemplate | undefined {
+  if (id === defaultSellingPostTemplateId) return { id, name: '', template: data.template };
+  return data.templates.find((item) => item.id === id) || sellingPostTemplatePresets.find((item) => item.id === id);
+}
+
+export default function SellingPosts({ catalog, queuedPrintings, onQueued, onDetails, active = true, onModalChange }: SellingPostsProps) {
   const [draft, setDraft] = useState<SellingPostDraft>(emptySellingPost);
   const [query, setQuery] = useState('');
-  const [limit, setLimit] = useState(24);
+  const [scanner, setScanner] = useState(false);
   const [template, setTemplate] = useState(defaultSellingPostTemplate);
   const [savedTemplate, setSavedTemplate] = useState(defaultSellingPostTemplate);
+  const [templates, setTemplates] = useState<SellingPostTemplate[]>([]);
+  const [selectedTemplateId, setSelectedTemplateId] = useState(defaultSellingPostTemplateId);
+  const [savedSelection, setSavedSelection] = useState(defaultSellingPostTemplateId);
+  const [templateName, setTemplateName] = useState('');
+  const [creatingTemplate, setCreatingTemplate] = useState(false);
   const [history, setHistory] = useState<SavedSellingPost[]>([]);
   const [viewed, setViewed] = useState<SavedSellingPost>();
   const [output, setOutput] = useState('');
@@ -34,13 +49,41 @@ export default function SellingPosts({ catalog }: SellingPostsProps) {
   const [historyBusy, setHistoryBusy] = useState(false);
   const [copyBusy, setCopyBusy] = useState(false);
   const [deleting, setDeleting] = useState<string>();
+  const [removingAll, setRemovingAll] = useState(false);
+  const [changingId, setChangingId] = useState<string>();
+  const [editingId, setEditingId] = useState<string>();
+  const [previousActive, setPreviousActive] = useState(active);
   const outputRef = useRef<HTMLTextAreaElement>(null);
+  const searchRef = useRef<HTMLElement>(null);
+  const editTrigger = useRef<HTMLButtonElement>(null);
+  const previousEditing = useRef<string | undefined>(undefined);
+  const focusAfterEditor = useRef<HTMLElement | null>(null);
+  const queuedSeen = useRef(new Set<string>());
+
+  if (previousActive !== active) {
+    setPreviousActive(active);
+    if (!active) { setScanner(false); setEditingId(undefined); }
+  }
+
+  useEffect(() => { if (!active) onModalChange?.(false); }, [active, onModalChange]);
+
+  useEffect(() => {
+    if (previousEditing.current && !editingId) focusAfterEditor.current?.focus({ preventScroll: true });
+    previousEditing.current = editingId;
+  }, [editingId]);
+
+  function applyData(data: SellingPostData) {
+    setHistory(data.history); setSavedTemplate(data.template); setTemplates(data.templates);
+    setSavedSelection(data.selectedTemplateId); setSelectedTemplateId(data.selectedTemplateId);
+    const selected = templateFor(data.selectedTemplateId, data);
+    setTemplate(selected?.template ?? data.template); setTemplateName(selected?.name ?? ''); setCreatingTemplate(false);
+  }
 
   async function load() {
     setLoading(true); setLoadError('');
     try {
       const data = await readSellingPostData();
-      setHistory(data.history); setSavedTemplate(data.template); setTemplate(data.template);
+      applyData(data);
     } catch (failure) { setLoadError(sellingPostError(failure)); }
     finally { setLoading(false); }
   }
@@ -49,29 +92,99 @@ export default function SellingPosts({ catalog }: SellingPostsProps) {
     let active = true;
     readSellingPostData().then((data) => {
       if (!active) return;
-      setHistory(data.history); setSavedTemplate(data.template); setTemplate(data.template);
+      applyData(data);
     }).catch((failure) => { if (active) setLoadError(sellingPostError(failure)); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, []);
 
-  const matches = searchSellingPostCatalog(catalog, query);
-  const shown = matches.slice(0, limit);
-
-  function changeDraft(next: SellingPostDraft) {
+  const changeDraft = useCallback((next: SellingPostDraft) => {
     setDraft(next); setError(''); setMessage('');
     if (generated && !manualOutput && next.cards.length) {
       try { setOutput(generateSellingPost(next, template)); }
       catch (failure) { setOutput(''); setError(sellingPostError(failure)); }
     } else if (generated && !manualOutput) { setOutput(''); setGenerated(false); }
-  }
-
-  function changeCard(id: string, key: keyof SellingPostCard, value: string) {
-    changeDraft({ ...draft, cards: draft.cards.map((card) => card.printingId === id ? { ...card, [key]: value } : card) });
-  }
+  }, [generated, manualOutput, template]);
 
   function add(printing: Printing) {
-    changeDraft(selectSellingPostCard(draft, printing));
+    if (changingId) {
+      const existing = draft.cards.find((card) => card.printingId === changingId);
+      if (!existing) { setChangingId(undefined); return; }
+      if (printing.id === existing.printingId) { setChangingId(undefined); return; }
+      if (draft.cards.some((card) => card.printingId === printing.id)) { setError('This printing is already selected. Choose a different printing or cancel.'); return; }
+      const replacement = sellingPostCard(printing);
+      changeDraft({ ...draft, cards: draft.cards.map((card) => card.printingId === changingId ? { ...replacement, quantity: card.quantity, price: card.price } : card) });
+      setChangingId(undefined);
+    } else changeDraft(selectSellingPostCard(draft, printing));
+  }
+
+  useEffect(() => {
+    const current = new Set(queuedPrintings?.map((printing) => printing.id));
+    for (const id of queuedSeen.current) if (!current.has(id)) queuedSeen.current.delete(id);
+    const pending = [...new Map((queuedPrintings || []).filter((printing) => !queuedSeen.current.has(printing.id)).map((printing) => [printing.id, printing])).values()];
+    if (!pending.length) return;
+    for (const printing of pending) queuedSeen.current.add(printing.id);
+    const next = pending.reduce(selectSellingPostCard, draft);
+    if (next !== draft) changeDraft(next);
+    for (const printing of pending) onQueued?.(printing.id);
+  }, [queuedPrintings, onQueued, draft, changeDraft]);
+
+  function addReviewed(items: CameraReviewItem[]) {
+    let next = draft;
+    for (const { printing, quantity, price } of items) {
+      if (!positiveQuantity(quantity)) { setError('Quantity must be a positive whole number for every scanned card.'); return; }
+      const existing = next.cards.find((card) => card.printingId === printing.id);
+      const scannedPrice = price?.trim();
+      if (!existing) next = { ...next, cards: [...next.cards, { ...sellingPostCard(printing), quantity, ...(scannedPrice && { price: scannedPrice }) }] };
+      else {
+        if (scannedPrice && existing.price.trim() && scannedPrice !== existing.price.trim()) { setError(`Different prices were entered for ${existing.name || 'this card'}. Use one price for this printing or clear the existing price before adding scanned copies.`); return; }
+        const previous = positiveQuantity(existing.quantity);
+        if (previous === undefined) { setError(`Correct the existing quantity for ${existing.name || 'this card'} before adding scanned copies.`); return; }
+        const total = previous + quantity;
+        if (!Number.isSafeInteger(total)) { setError(`The combined quantity for ${existing.name || 'this card'} is too large.`); return; }
+        next = { ...next, cards: next.cards.map((card) => card === existing ? { ...card, quantity: total, ...(scannedPrice && { price: scannedPrice }) } : card) };
+      }
+    }
+    if (next !== draft) changeDraft(next);
+    setScanner(false);
+  }
+
+  function changePrinting(card: SellingPostCard) {
+    setChangingId(card.printingId); setQuery(card.cardId || card.name); setScanner(false); setError('');
+    searchRef.current?.querySelector('input')?.focus();
+  }
+
+  function openEditor(card: SellingPostCard, trigger: HTMLButtonElement) {
+    editTrigger.current = trigger;
+    setEditingId(card.printingId);
+    onModalChange?.(true);
+  }
+
+  function closeEditor(restore = true) {
+    focusAfterEditor.current = restore ? editTrigger.current : null;
+    setEditingId(undefined);
+    onModalChange?.(false);
+  }
+
+  function saveCard(card: SellingPostCard) {
+    changeDraft({ ...draft, cards: draft.cards.map((item) => item.printingId === card.printingId ? card : item) });
+    closeEditor();
+  }
+
+  function changeEditedPrinting(card: SellingPostCard) {
+    changeDraft({ ...draft, cards: draft.cards.map((item) => item.printingId === card.printingId ? card : item) });
+    closeEditor(false);
+    focusAfterEditor.current = searchRef.current?.querySelector('input') || null;
+    changePrinting(card);
+  }
+
+  function removeCard(id: string) {
+    changeDraft({ ...draft, cards: draft.cards.filter((card) => card.printingId !== id) });
+    if (changingId === id) setChangingId(undefined);
+  }
+
+  function removeAll() {
+    changeDraft({ ...draft, cards: [] }); setRemovingAll(false); setChangingId(undefined);
   }
 
   function generate() {
@@ -81,11 +194,57 @@ export default function SellingPosts({ catalog }: SellingPostsProps) {
     } catch (failure) { setError(sellingPostError(failure)); }
   }
 
+  function selectEditor(id: string, currentTemplates = templates, regenerate = true) {
+    const selected = templateFor(id, { template: savedTemplate, templates: currentTemplates });
+    if (!selected) return;
+    setSelectedTemplateId(id); setCreatingTemplate(false); setTemplateName(selected.name);
+    setTemplate(selected.template); setTemplateError(''); setMessage('');
+    if (regenerate && generated && !manualOutput && draft.cards.length) {
+      try { setOutput(generateSellingPost(draft, selected.template)); setError(''); }
+      catch (failure) { setOutput(''); setError(sellingPostError(failure)); }
+    }
+  }
+
+  async function selectTemplate(id: string) {
+    if (id === selectedTemplateId && !creatingTemplate) return;
+    setTemplateBusy(true); setTemplateError(''); setMessage('');
+    try {
+      await selectSellingPostTemplate(id);
+      setSavedSelection(id); selectEditor(id);
+    } catch (failure) { setTemplateError(sellingPostError(failure)); }
+    finally { setTemplateBusy(false); }
+  }
+
+  function newTemplate() {
+    setCreatingTemplate(true); setTemplateName(''); setTemplateError(''); setMessage('');
+  }
+
   async function saveTemplate() {
     setTemplateBusy(true); setTemplateError(''); setMessage('');
     try {
-      await saveSellingPostTemplate(template);
-      setSavedTemplate(template); setMessage('Default template saved on this browser.');
+      if (selectedTemplateId === defaultSellingPostTemplateId && !creatingTemplate) {
+        await saveSellingPostTemplate(template);
+        setSavedTemplate(template); setMessage('Default template saved on this browser.');
+      } else {
+        const existing = creatingTemplate ? undefined : templates.find((item) => item.id === selectedTemplateId);
+        const saved = await saveNamedSellingPostTemplate({ id: existing?.id, name: templateName, template });
+        const next = [...templates.filter((item) => item.id !== saved.id), saved].sort((left, right) => left.name.localeCompare(right.name) || left.id.localeCompare(right.id));
+        setTemplates(next); setSelectedTemplateId(saved.id); setSavedSelection(saved.id); setTemplateName(saved.name); setCreatingTemplate(false);
+        setMessage(`Template “${saved.name}” saved on this browser.`);
+      }
+    } catch (failure) { setTemplateError(sellingPostError(failure)); }
+    finally { setTemplateBusy(false); }
+  }
+
+  async function removeTemplate() {
+    const selected = templates.find((item) => item.id === selectedTemplateId);
+    if (!selected) return;
+    setTemplateBusy(true); setTemplateError(''); setMessage('');
+    try {
+      await deleteNamedSellingPostTemplate(selected.id);
+      const next = templates.filter((item) => item.id !== selected.id);
+      setTemplates(next); setSavedSelection(defaultSellingPostTemplateId); selectEditor(defaultSellingPostTemplateId, next);
+      setMessage(`Template “${selected.name}” deleted. The default template is selected.`);
     } catch (failure) { setTemplateError(sellingPostError(failure)); }
     finally { setTemplateBusy(false); }
   }
@@ -121,6 +280,8 @@ export default function SellingPosts({ catalog }: SellingPostsProps) {
 
   function reopen(post: SavedSellingPost) {
     setDraft({ ...post.draft, cards: post.draft.cards.map((card) => ({ ...card })) });
+    setRemovingAll(false); setChangingId(undefined);
+    setSelectedTemplateId(defaultSellingPostTemplateId); setCreatingTemplate(false); setTemplateName('');
     setTemplate(post.template); setOutput(post.text); setGenerated(true); setManualOutput(true);
     setViewed(undefined); setError(''); setMessage('Saved post reopened for editing. Save post again to keep changes.');
     outputRef.current?.focus();
@@ -128,44 +289,59 @@ export default function SellingPosts({ catalog }: SellingPostsProps) {
 
   function reset() {
     setDraft(emptySellingPost()); setOutput(''); setGenerated(false); setManualOutput(false);
-    setTemplate(savedTemplate); setViewed(undefined); setError(''); setMessage('');
+    selectEditor(savedSelection, templates, false); setViewed(undefined); setError(''); setMessage('');
+    setRemovingAll(false); setChangingId(undefined); setQuery(''); setScanner(false); closeEditor(false);
   }
 
   function submit(event: FormEvent) { event.preventDefault(); generate(); }
 
+  const namedSelected = templates.some((item) => item.id === selectedTemplateId);
+  const presetSelected = sellingPostTemplatePresets.some((item) => item.id === selectedTemplateId);
+  const changing = draft.cards.find((card) => card.printingId === changingId);
+  const catalogPrintings = new Map(catalog?.printings.flatMap((printing) => [printing.id, ...(printing.legacyIds || [])].map((id) => [id, printing] as const)));
+  function knownPrinting(card: SellingPostCard): Printing | undefined {
+    const found = catalogPrintings.get(card.printingId);
+    if (found) return found.origin === 'catalog' && found.known ? found : undefined;
+    return undefined;
+  }
+  const editing = active ? draft.cards.find((card) => card.printingId === editingId) : undefined;
+  const editingPrinting = editing ? knownPrinting(editing) : undefined;
+
   return <section className="selling-posts" aria-labelledby="selling-posts-heading">
+    <div inert={Boolean(editing)} aria-hidden={editing ? true : undefined}>
     <header className="selling-posts-heading"><div><span className="eyebrow">Facebook groups</span><h2 id="selling-posts-heading">Selling posts</h2><p>Offer any catalog card, whether owned or not. Post quantities are independent of inventory.</p></div><button type="button" className="secondary" onClick={reset}>New post</button></header>
-    <p className="selling-posts-note">Nothing is published by this app. History and the default template are local to this browser, separate from inventory backup, and can be erased if browser data is cleared or evicted.</p>
+    <p className="selling-posts-note">Nothing is published by this app. History and explicitly saved templates are local to this browser, separate from inventory backup, and can be erased if browser data is cleared or evicted.</p>
     {loading && <p role="status">Loading local selling-post settings and history…</p>}
     {loadError && <div className="selling-posts-feedback"><p role="alert">Could not load local selling-post data: {loadError}</p><button type="button" className="secondary" onClick={() => { void load(); }}>Retry loading history and template</button></div>}
     {message && <p className="success" role="status">{message}</p>}
 
     <div className="selling-posts-layout">
-      <section className="selling-posts-panel" aria-labelledby="selling-search-heading">
+      <section ref={searchRef} className="selling-posts-panel" aria-labelledby="selling-search-heading">
         <h3 id="selling-search-heading">1. Select catalog cards</h3>
-        <label htmlFor="selling-search">Search catalog for a post</label>
-        <input id="selling-search" type="search" value={query} placeholder="Name or card ID" onChange={(event) => { setQuery(event.target.value); setLimit(24); }} />
-        {!catalog?.printings.length ? <p className="selling-posts-empty">No catalog cards available. Load or import a catalog to select cards; selected cards stay editable if the catalog changes.</p> : !matches.length ? <p className="selling-posts-empty">No matching catalog cards. Try another name or card ID.</p> : <><p className="selling-posts-count">{matches.length} matching printings</p><ul className="selling-posts-results">{shown.map((printing) => {
-          const selected = draft.cards.some((card) => card.printingId === printing.id);
-          return <li key={printing.id}><div><strong>{printing.name}</strong><span>{printing.cardId || 'Card ID unknown'}</span><span>{sellingPostPrintingLabel(printing)}</span></div><button type="button" className="secondary" disabled={selected} aria-label={`${selected ? 'Selected' : 'Select'} ${printing.name} (${printing.cardId || 'card ID unknown'}, ${sellingPostPrintingLabel(printing)})`} onClick={() => add(printing)}>{selected ? 'Selected' : 'Select'}</button></li>;
-        })}</ul>{matches.length > limit && <button type="button" className="secondary" onClick={() => setLimit(limit + 24)}>Show more cards</button>}</>}
+        <div className="selling-posts-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg><CardPicker catalog={catalog} query={query} onQueryChange={setQuery} onSelect={add} searchLabel="Search catalog for a post" placeholder="Try Luffy or OP01-001" showResults={false} /></div>
+        <div className="selling-posts-actions selling-posts-scanning"><ScanCards catalog={catalog} open={active && scanner} onOpenChange={(open) => { setScanner(open); if (open) setChangingId(undefined); }} id="selling-posts-scanner" destination="post" showPrice onSingleSelect={add} onReviewConfirm={addReviewed} /></div>
+        {changing && <div className="selling-posts-changing"><p>Changing printing for <strong>{changing.name || 'this card'}</strong>. Select a search result to replace it; quantity and price are kept.</p><button type="button" className="secondary" onClick={() => setChangingId(undefined)}>Cancel printing change</button></div>}
+        {active && scanner && <p className="selling-posts-scanner">Only confirmed printings are added to this post draft. Scanning never changes inventory or publishes a post.</p>}
+        {query.trim() ? <CardPicker catalog={catalog} query={query} onQueryChange={setQuery} onSelect={add} onDetails={onDetails} selectedIds={draft.cards.filter((card) => card.printingId !== changingId).map((card) => card.printingId)} showSearch={false} /> : <p className="selling-posts-empty">{catalog?.printings.length ? 'Search by card name or ID, or scan a card to see exact printings.' : 'No catalog cards available. Load or import a catalog to select cards; selected cards stay editable if the catalog changes.'}</p>}
       </section>
 
       <form className="selling-posts-panel" onSubmit={submit} aria-labelledby="selling-editor-heading">
         <h3 id="selling-editor-heading">2. Edit post fields</h3>
         <label htmlFor="selling-title">Post title (optional)</label><input id="selling-title" value={draft.title} onChange={(event) => changeDraft({ ...draft, title: event.target.value })} />
-        <h4>Selected cards</h4>
-        {!draft.cards.length ? <p className="selling-posts-empty">No cards selected. Select any catalog card to start a post.</p> : <ul className="selling-posts-selected">{draft.cards.map((card, index) => <li key={card.printingId}>
-          <div className="selling-posts-card-heading"><strong>Card {index + 1}</strong><button type="button" className="secondary" aria-label={`Remove ${card.name || `card ${index + 1}`}`} onClick={() => changeDraft({ ...draft, cards: draft.cards.filter((item) => item.printingId !== card.printingId) })}>Remove</button></div>
-          <div className="selling-posts-fields">
-            <label htmlFor={`selling-name-${index}`}>Card name<input id={`selling-name-${index}`} value={card.name} onChange={(event) => changeCard(card.printingId, 'name', event.target.value)} /></label>
-            <label htmlFor={`selling-id-${index}`}>Card ID<input id={`selling-id-${index}`} value={card.cardId} onChange={(event) => changeCard(card.printingId, 'cardId', event.target.value)} /></label>
-            <label htmlFor={`selling-set-${index}`}>Set<input id={`selling-set-${index}`} value={card.set} onChange={(event) => changeCard(card.printingId, 'set', event.target.value)} /></label>
-            <label htmlFor={`selling-variant-${index}`}>Variant<input id={`selling-variant-${index}`} value={card.variant} onChange={(event) => changeCard(card.printingId, 'variant', event.target.value)} /></label>
-            <label htmlFor={`selling-quantity-${index}`}>Quantity<input id={`selling-quantity-${index}`} type="number" min="1" step="1" value={card.quantity} onChange={(event) => changeCard(card.printingId, 'quantity', event.target.value)} /></label>
-            <label htmlFor={`selling-price-${index}`}>Individual price (optional)<input id={`selling-price-${index}`} placeholder="e.g. PHP 100" value={card.price} onChange={(event) => changeCard(card.printingId, 'price', event.target.value)} /></label>
-          </div>
-        </li>)}</ul>}
+        <div className="selling-posts-selected-heading"><h4>Selected cards</h4>{!!draft.cards.length && <div className="selling-posts-actions"><button type="button" className="secondary" onClick={() => setRemovingAll(true)} disabled={removingAll}>Remove all</button></div>}</div>
+        {removingAll && <div className="selling-posts-confirm" role="group" aria-label="Confirm removing all selected cards"><p>Remove all {draft.cards.length} selected {draft.cards.length === 1 ? 'card' : 'cards'}? Other post fields and saved history will be kept.</p><div className="selling-posts-actions"><button type="button" onClick={removeAll}>Confirm remove all</button><button type="button" className="secondary" onClick={() => setRemovingAll(false)}>Cancel</button></div></div>}
+        {!draft.cards.length ? <p className="selling-posts-empty">No cards selected. Select any catalog card to start a post.</p> : <ul className="selling-posts-selected">{draft.cards.map((card, index) => {
+          const printing = knownPrinting(card);
+          const name = card.name || 'Card name unknown';
+          const id = card.cardId || 'Card ID unknown';
+          const set = printing ? (sellingPostCard(printing).set || 'Set unknown') : card.set || 'Set unknown';
+          const variant = printing ? (sellingPostCard(printing).variant || 'Variant unknown') : card.variant || 'Variant unknown';
+          const heading = `${name} (${id})`;
+          return <li key={card.printingId}>
+            <div className="selling-posts-card-heading"><strong>{heading}</strong><div className="selling-posts-actions"><button type="button" className="secondary" aria-label={`Edit ${heading}`} onClick={(event) => openEditor(card, event.currentTarget)}>Edit</button><button type="button" className="secondary" aria-label={`Remove ${card.name || `card ${index + 1}`}`} onClick={() => removeCard(card.printingId)}>Remove</button></div></div>
+            <p className="selling-posts-card-summary"><span>Set: {set}</span><span>Variant: {variant}</span><span>Quantity: {card.quantity || 'Not set'}</span>{card.price.trim() && <span>Price: {card.price}</span>}{!positiveQuantity(card.quantity) && <span className="selling-posts-card-error">Quantity must be a positive whole number.</span>}</p>
+          </li>;
+        })}</ul>}
         <div className="selling-posts-fields">
           <label htmlFor="selling-payment">Payment (optional)<textarea id="selling-payment" rows={2} value={draft.payment} onChange={(event) => changeDraft({ ...draft, payment: event.target.value })} /></label>
           <label htmlFor="selling-shipping">Shipping (optional)<textarea id="selling-shipping" rows={2} value={draft.shipping} onChange={(event) => changeDraft({ ...draft, shipping: event.target.value })} /></label>
@@ -177,10 +353,22 @@ export default function SellingPosts({ catalog }: SellingPostsProps) {
     </div>
 
     <section className="selling-posts-panel" aria-labelledby="selling-template-heading">
-      <h3 id="selling-template-heading">Default Facebook template</h3>
-      <p>One editable template is saved locally only when you choose Save template. Fields: <code>{'{{title}}'}</code>, <code>{'{{payment}}'}</code>, <code>{'{{shipping}}'}</code>, <code>{'{{notes}}'}</code>. Repeat card fields between <code>{'{{#cards}}'}</code> and <code>{'{{/cards}}'}</code>: <code>{'{{name}}'}</code>, <code>{'{{cardId}}'}</code>, <code>{'{{set}}'}</code>, <code>{'{{variant}}'}</code>, <code>{'{{quantity}}'}</code>, <code>{'{{price}}'}</code>. <code>{'{{cards}}'}</code> inserts the standard card format. Empty optional fields and their labels are omitted.</p>
+      <h3 id="selling-template-heading">Facebook templates</h3>
+      <p>Use the editable default or save named templates for repeated offers. Single card and Bundle are starting presets; save a named copy to keep changes. Switching templates discards unsaved template edits. Fields: <code>{'{{title}}'}</code>, <code>{'{{payment}}'}</code>, <code>{'{{shipping}}'}</code>, <code>{'{{notes}}'}</code>. Repeat card fields between <code>{'{{#cards}}'}</code> and <code>{'{{/cards}}'}</code>: <code>{'{{name}}'}</code>, <code>{'{{cardId}}'}</code>, <code>{'{{set}}'}</code>, <code>{'{{variant}}'}</code>, <code>{'{{quantity}}'}</code>, <code>{'{{price}}'}</code>. <code>{'{{cards}}'}</code> inserts the standard card format. Empty optional fields and their labels are omitted.</p>
+      <label htmlFor="selling-template-selection">Template selection</label>
+      <select id="selling-template-selection" value={selectedTemplateId} disabled={loading || templateBusy} onChange={(event) => { void selectTemplate(event.target.value); }}>
+        <option value={defaultSellingPostTemplateId}>Default template</option>
+        <optgroup label="Starting presets">{sellingPostTemplatePresets.map((item) => <option key={item.id} value={item.id}>{item.name} (preset)</option>)}</optgroup>
+        {!!templates.length && <optgroup label="Saved named templates">{templates.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</optgroup>}
+      </select>
+      <div className="selling-posts-actions"><button type="button" className="secondary" disabled={loading || templateBusy} onClick={newTemplate}>New named template</button></div>
+      {(creatingTemplate || namedSelected || presetSelected) && <><label htmlFor="selling-template-name">Template name</label><input id="selling-template-name" maxLength={80} value={templateName} placeholder="e.g. Weekend bundle" onChange={(event) => { setTemplateName(event.target.value); setTemplateError(''); }} /></>}
       <label htmlFor="selling-template">Template text</label><textarea id="selling-template" rows={8} value={template} onChange={(event) => { setTemplate(event.target.value); setTemplateError(''); }} />
-      <div className="selling-posts-actions"><button type="button" className="secondary" disabled={loading || templateBusy} onClick={() => { void saveTemplate(); }}>{templateBusy ? 'Saving template…' : 'Save template'}</button><button type="button" className="secondary" onClick={() => { setTemplate(defaultSellingPostTemplate); setTemplateError(''); }}>Reset to default template</button></div>
+      <div className="selling-posts-actions">
+        <button type="button" className="secondary" disabled={loading || templateBusy} onClick={() => { void saveTemplate(); }}>{templateBusy ? 'Saving template…' : creatingTemplate || namedSelected || presetSelected ? 'Save named template' : 'Save template'}</button>
+        <button type="button" className="secondary" onClick={() => { setTemplate(defaultSellingPostTemplate); setTemplateError(''); }}>Reset to default template</button>
+        {namedSelected && !creatingTemplate && <button type="button" className="secondary" disabled={loading || templateBusy} onClick={() => { void removeTemplate(); }}>Delete template</button>}
+      </div>
       {templateError && <p className="error" role="alert">{templateError}</p>}
     </section>
 
@@ -200,5 +388,7 @@ export default function SellingPosts({ catalog }: SellingPostsProps) {
       {viewed && <div className="selling-posts-view"><h4>{viewed.title || 'Untitled post'}</h4><pre>{viewed.text}</pre></div>}
       {historyError && <p className="error" role="alert">{historyError}</p>}
     </section>
+    </div>
+    {editing && <SellingPostCardEditor card={editing} printing={editingPrinting} set={editingPrinting ? sellingPostCard(editingPrinting).set || 'Set unknown' : editing.set || 'Set unknown'} variant={editingPrinting ? sellingPostCard(editingPrinting).variant || 'Variant unknown' : editing.variant || 'Variant unknown'} onSave={saveCard} onClose={() => closeEditor()} onChangePrinting={changeEditedPrinting} />}
   </section>;
 }

@@ -29,15 +29,23 @@ export type SavedSellingPost = {
   template: string;
 };
 
-export type SellingPostData = { template: string; history: SavedSellingPost[] };
+export type SellingPostTemplate = { id: string; name: string; template: string };
+export type SellingPostData = { template: string; templates: SellingPostTemplate[]; selectedTemplateId: string; history: SavedSellingPost[] };
 
 export const defaultSellingPostTemplate = '{{title}}\n\n{{#cards}}\n{{name}} ({{cardId}})\nSet: {{set}} | Variant: {{variant}}\nQuantity: {{quantity}}\nPrice: {{price}}\n{{/cards}}\n\nPayment: {{payment}}\nShipping: {{shipping}}\nNotes: {{notes}}';
+export const defaultSellingPostTemplateId = 'default';
+export const sellingPostTemplatePresets: SellingPostTemplate[] = [
+  { id: 'preset:single-card', name: 'Single card', template: '{{title}}\n\n{{#cards}}\n{{name}} ({{cardId}})\nSet: {{set}} | Variant: {{variant}}\nQuantity: {{quantity}}\nPrice: {{price}}\n{{/cards}}\n\nPayment: {{payment}}\nShipping: {{shipping}}\nNotes: {{notes}}' },
+  { id: 'preset:bundle', name: 'Bundle', template: '{{title}}\nBundle offer\n\n{{#cards}}\n{{name}} ({{cardId}}) — {{quantity}} available\nSet: {{set}} | Variant: {{variant}}\nPrice: {{price}}\n{{/cards}}\n\nPayment: {{payment}}\nShipping: {{shipping}}\nNotes: {{notes}}' },
+];
 
 const databaseName = 'tcg-selling-posts';
-const databaseVersion = 1;
+const databaseVersion = 2;
 const settingsStore = 'settings';
 const historyStore = 'history';
+const templatesStore = 'templates';
 const templateKey = 'default-template';
+const selectionKey = 'selected-template';
 
 export function emptySellingPost(): SellingPostDraft {
   return { title: '', cards: [], payment: '', shipping: '', notes: '' };
@@ -175,8 +183,13 @@ function openDatabase(): Promise<IDBDatabase> {
       const db = request.result;
       if (!db.objectStoreNames.contains(settingsStore)) db.createObjectStore(settingsStore);
       if (!db.objectStoreNames.contains(historyStore)) db.createObjectStore(historyStore, { keyPath: 'id' });
+      if (!db.objectStoreNames.contains(templatesStore)) db.createObjectStore(templatesStore, { keyPath: 'id' });
     };
-    request.onsuccess = () => resolve(request.result);
+    request.onsuccess = () => {
+      const db = request.result;
+      db.onversionchange = () => db.close();
+      resolve(db);
+    };
     request.onerror = () => reject(request.error || new Error('Could not open selling-post storage.'));
     request.onblocked = () => reject(new Error('Selling-post storage is blocked. Close other tabs for this app and retry.'));
   });
@@ -184,7 +197,7 @@ function openDatabase(): Promise<IDBDatabase> {
 
 type StorageRequest = Pick<IDBRequest<unknown>, 'result'>;
 
-async function run(stores: string[], mode: IDBTransactionMode, action: (transaction: IDBTransaction) => StorageRequest | StorageRequest[]): Promise<unknown[]> {
+async function run(stores: string[], mode: IDBTransactionMode, action: (transaction: IDBTransaction, fail: (error: unknown) => void) => StorageRequest | StorageRequest[]): Promise<unknown[]> {
   const db = await openDatabase();
   return new Promise((resolve, reject) => {
     const transaction = db.transaction(stores, mode);
@@ -201,7 +214,7 @@ async function run(stores: string[], mode: IDBTransactionMode, action: (transact
     transaction.onabort = () => fail(transaction.error || new Error('Selling-post storage transaction was aborted.'));
     transaction.onerror = () => fail(transaction.error || new Error('Selling-post storage transaction failed.'));
     try {
-      const result = action(transaction);
+      const result = action(transaction, (error) => { transaction.abort(); fail(error); });
       requests = Array.isArray(result) ? result : [result];
     } catch (error) {
       transaction.abort(); fail(error);
@@ -221,16 +234,76 @@ function historyValid(value: unknown): value is SavedSellingPost {
   return record(value) && typeof value.id === 'string' && typeof value.savedAt === 'string' && Number.isFinite(Date.parse(value.savedAt)) && typeof value.title === 'string' && typeof value.text === 'string' && typeof value.template === 'string' && draftValid(value.draft);
 }
 
+function templateValid(value: unknown): value is SellingPostTemplate {
+  return record(value) && typeof value.id === 'string' && !!value.id.trim() && typeof value.name === 'string' && !!value.name.trim() && typeof value.template === 'string';
+}
+
+function preset(id: string): boolean {
+  return sellingPostTemplatePresets.some((template) => template.id === id);
+}
+
 export async function readSellingPostData(): Promise<SellingPostData> {
-  const [template, history] = await run([settingsStore, historyStore], 'readonly', (transaction) => [transaction.objectStore(settingsStore).get(templateKey), transaction.objectStore(historyStore).getAll()]);
+  const [template, selection, templates, history] = await run([settingsStore, templatesStore, historyStore], 'readonly', (transaction) => [transaction.objectStore(settingsStore).get(templateKey), transaction.objectStore(settingsStore).get(selectionKey), transaction.objectStore(templatesStore).getAll(), transaction.objectStore(historyStore).getAll()]);
   if (template !== undefined && typeof template !== 'string') throw new Error('The saved selling-post template is invalid. It was not overwritten.');
+  if (selection !== undefined && (typeof selection !== 'string' || !selection)) throw new Error('The selected selling-post template is invalid. It was not overwritten.');
+  if (!Array.isArray(templates) || !templates.every(templateValid)) throw new Error('Saved selling-post templates are invalid. They were not overwritten.');
+  if (new Set(templates.map((item) => item.id)).size !== templates.length || new Set(templates.map((item) => item.name.trim().toLowerCase())).size !== templates.length || templates.some((item) => item.id === defaultSellingPostTemplateId || preset(item.id))) throw new Error('Saved selling-post templates contain duplicate or reserved identities. They were not overwritten.');
+  if (selection !== undefined && selection !== defaultSellingPostTemplateId && !preset(selection as string) && !templates.some((item) => item.id === selection)) throw new Error('The selected selling-post template is missing. Saved templates were not overwritten.');
   if (!Array.isArray(history) || !history.every(historyValid)) throw new Error('Saved selling-post history is invalid. It was not overwritten.');
-  return { template: template ?? defaultSellingPostTemplate, history: history.sort((left, right) => right.savedAt.localeCompare(left.savedAt) || right.id.localeCompare(left.id)) };
+  return { template: template ?? defaultSellingPostTemplate, templates: templates.sort((left, right) => left.name.localeCompare(right.name) || left.id.localeCompare(right.id)), selectedTemplateId: (selection as string | undefined) ?? defaultSellingPostTemplateId, history: history.sort((left, right) => right.savedAt.localeCompare(left.savedAt) || right.id.localeCompare(left.id)) };
 }
 
 export async function saveSellingPostTemplate(template: string): Promise<void> {
   validateTemplate(template);
   await run([settingsStore], 'readwrite', (transaction) => transaction.objectStore(settingsStore).put(template, templateKey));
+}
+
+export async function saveNamedSellingPostTemplate(input: { id?: string; name: string; template: string }): Promise<SellingPostTemplate> {
+  const name = input.name.trim();
+  if (!name) throw new Error('Enter a name for the template.');
+  if (name.length > 80) throw new Error('Template names must be 80 characters or fewer.');
+  validateTemplate(input.template);
+  if (input.id === defaultSellingPostTemplateId || (input.id && preset(input.id))) throw new Error('Save a preset as a new named template.');
+  const saved = { id: input.id || newId('selling-template'), name, template: input.template };
+  await run([templatesStore, settingsStore], 'readwrite', (transaction, fail) => {
+    const store = transaction.objectStore(templatesStore);
+    const request = store.getAll();
+    request.onsuccess = () => {
+      if (!Array.isArray(request.result) || !request.result.every(templateValid)) { fail(new Error('Saved selling-post templates are invalid. They were not overwritten.')); return; }
+      if (input.id && !request.result.some((item: SellingPostTemplate) => item.id === input.id)) { fail(new Error('This named template no longer exists. Save it as a new template instead.')); return; }
+      if (request.result.some((item: SellingPostTemplate) => item.id !== saved.id && item.name.trim().toLowerCase() === name.toLowerCase())) { fail(new Error('A template with this name already exists. Choose a different name.')); return; }
+      store.put(saved);
+      transaction.objectStore(settingsStore).put(saved.id, selectionKey);
+    };
+    return request;
+  });
+  return saved;
+}
+
+export async function selectSellingPostTemplate(id: string): Promise<void> {
+  if (!id) throw new Error('Select a selling-post template.');
+  await run([templatesStore, settingsStore], 'readwrite', (transaction, fail) => {
+    if (id === defaultSellingPostTemplateId || preset(id)) return transaction.objectStore(settingsStore).put(id, selectionKey);
+    const request = transaction.objectStore(templatesStore).get(id);
+    request.onsuccess = () => {
+      if (!templateValid(request.result)) { fail(new Error('This named template no longer exists.')); return; }
+      transaction.objectStore(settingsStore).put(id, selectionKey);
+    };
+    return request;
+  });
+}
+
+export async function deleteNamedSellingPostTemplate(id: string): Promise<void> {
+  if (!id || id === defaultSellingPostTemplateId || preset(id)) throw new Error('Only saved named templates can be deleted.');
+  await run([templatesStore, settingsStore], 'readwrite', (transaction) => {
+    const settings = transaction.objectStore(settingsStore);
+    const selection = settings.get(selectionKey);
+    const deletion = transaction.objectStore(templatesStore).delete(id);
+    selection.onsuccess = () => {
+      if (selection.result === id) settings.put(defaultSellingPostTemplateId, selectionKey);
+    };
+    return [selection, deletion];
+  });
 }
 
 export async function saveSellingPost(post: SavedSellingPost): Promise<void> {

@@ -65,6 +65,7 @@ describe('inventory model', () => {
   it('shows related catalog printings by game and card ID without merging variants or manual entries', () => {
     const catalog = parseCatalog(fixture, 'fixture.csv');
     expect(relatedPrintings(catalog, printings[0]).map((printing) => printing.id)).toEqual([printings[1].id]);
+    expect(relatedPrintings(catalog, printings[1], true).map((printing) => printing.id)).toEqual([printings[0].id, printings[1].id]);
     expect(relatedPrintings(catalog, unknownPrinting(printings[0])).map((printing) => printing.id)).toEqual([printings[1].id]);
     expect(relatedPrintings(catalog, { ...printings[0], origin: 'manual' })).toEqual([]);
     expect(relatedPrintings(catalog, { ...printings[0], gameId: 'other' })).toEqual([]);
