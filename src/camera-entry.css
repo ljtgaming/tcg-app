@@ -1,0 +1,70 @@
+.camera-entry { min-width: 0; }
+.camera-entry input[hidden] { display: none; }
+.scan-cards { min-width: 0; }
+.scan-cards-content:not([hidden]) { display: grid; gap: .75rem; margin-top: .75rem; }
+.scan-mode { display: grid; gap: .4rem; color: var(--muted, #a0aec3); font-size: .85rem; }
+.scan-mode > div { display: flex; flex-wrap: wrap; gap: .5rem; }
+.scan-mode button { min-height: 44px; flex: 1 1 110px; }
+.scan-mode button[aria-pressed=true] { border-color: var(--accent, #79a8ff); color: var(--text, #edf3ff); box-shadow: inset 0 -2px var(--accent, #79a8ff); }
+.camera-entry h2, .camera-entry h3 { margin-bottom: .5rem; }
+.camera-entry p { margin: .4rem 0; }
+.camera-entry-hint { color: var(--muted, #a0aec3); font-size: .85rem; }
+.camera-entry-text { margin-top: .6rem; color: var(--muted, #a0aec3); font-size: .8rem; }
+.camera-entry-text summary { cursor: pointer; min-height: 44px; align-content: center; }
+.camera-entry-text pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.camera-entry-actions { display: flex; flex-wrap: wrap; gap: .6rem; margin: .8rem 0; }
+.camera-entry-actions button { flex: 1 1 150px; }
+.camera-entry-image { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; margin: .75rem 0; color: var(--muted, #a0aec3); overflow-wrap: anywhere; }
+.camera-entry-image img { width: min(100%, 150px); max-height: 210px; object-fit: contain; border: 1px solid var(--border, #2a3b52); border-radius: .4rem; background: var(--surface-raised, #1b283b); }
+.camera-entry-progress { display: grid; gap: .4rem; margin: .8rem 0; }
+.camera-entry-progress progress { width: 100%; height: 1.2rem; accent-color: var(--accent, #79a8ff); }
+.camera-entry-progress button { justify-self: start; }
+.camera-entry-results { margin: .8rem 0; }
+.camera-entry-results ul { list-style: none; padding: 0; margin: .5rem 0; display: grid; gap: .5rem; }
+.camera-entry-results li { min-width: 0; }
+.camera-entry-results li button { width: 100%; justify-content: flex-start; align-items: flex-start; flex-direction: column; text-align: left; overflow-wrap: anywhere; }
+.camera-entry-results li span, .camera-entry-results li small { color: var(--muted, #a0aec3); font-size: .8rem; }
+.camera-entry-results li small { display: block; margin: .15rem 0 0 .15rem; }
+.camera-entry .error { margin: .75rem 0; }
+.camera-review-list { list-style: none; padding: 0; display: grid; gap: .8rem; margin: .8rem 0; }
+.camera-review-row { min-width: 0; border: 1px solid var(--border, #2a3b52); border-radius: .5rem; padding: .75rem; }
+.camera-review-row-heading, .camera-review-controls { display: flex; align-items: center; flex-wrap: wrap; gap: .6rem; }
+.camera-review-row-heading { justify-content: space-between; }
+.camera-review-row-heading h3 { margin: 0; }
+.camera-review-crop { display: block; width: min(100%, 150px); max-height: 190px; object-fit: contain; margin: .6rem 0; border-radius: .3rem; }
+.camera-review-controls label, .camera-review-search label { display: grid; gap: .25rem; }
+.camera-review-controls input { max-width: 100px; }
+.camera-review-controls input:not([type=number]) { max-width: none; }
+.camera-review-search { margin: .6rem 0; }
+.camera-review-search ul { display: grid; gap: .4rem; list-style: none; padding: 0; }
+.camera-review-search li button { width: 100%; justify-content: flex-start; align-items: flex-start; flex-direction: column; text-align: left; overflow-wrap: anywhere; }
+.camera-review-search small { color: var(--muted, #a0aec3); }
+.camera-review-row fieldset { display: grid; gap: .4rem; margin: .7rem 0; }
+.camera-review-row fieldset label { display: flex; align-items: center; gap: .4rem; min-height: 36px; }
+.camera-review-footer { justify-content: flex-end; }
+.camera-review-list { list-style: none; padding: 0; margin: .75rem 0; display: grid; gap: .8rem; }
+.camera-review-row { border: 1px solid var(--border, #2a3b52); border-radius: .5rem; padding: .8rem; display: grid; gap: .6rem; min-width: 0; }
+.camera-review-row-heading, .camera-review-controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .65rem; }
+.camera-review-row-heading h3 { margin: 0; }
+.camera-review-row label { font-size: .85rem; }
+.camera-review-controls label { flex: 1 1 125px; }
+.camera-review-controls button { align-self: end; }
+.camera-review-crop { width: min(100%, 150px); max-height: 210px; object-fit: contain; border: 1px solid var(--border, #2a3b52); border-radius: .4rem; }
+.camera-review-row fieldset { min-width: 0; border: 1px solid var(--border, #2a3b52); border-radius: .4rem; padding: .45rem .65rem; }
+.camera-review-row fieldset legend { color: var(--muted, #a0aec3); font-size: .8rem; }
+.camera-review-row fieldset label { min-height: 44px; display: flex; align-items: center; gap: .5rem; }
+.camera-review-row fieldset input { width: 1rem; height: 1rem; accent-color: var(--accent, #79a8ff); }
+.camera-review-search { display: grid; gap: .5rem; }
+.camera-review-search ul { list-style: none; padding: 0; margin: 0; display: grid; gap: .4rem; }
+.camera-review-search li button { width: 100%; justify-content: flex-start; align-items: flex-start; flex-direction: column; text-align: left; overflow-wrap: anywhere; }
+.camera-review-search li button[aria-pressed=true] { border-color: var(--accent, #79a8ff); }
+.camera-review-search li small { color: var(--muted, #a0aec3); font-size: .8rem; }
+.camera-review-footer { margin-top: .8rem; }
+@media (max-width: 480px) {
+  .camera-entry-actions { flex-direction: column; }
+  .camera-entry-actions button { flex-basis: auto; }
+  .camera-review-row { padding: .6rem; }
+  .camera-review-controls { align-items: stretch; }
+  .camera-review-controls label, .camera-review-controls button { width: 100%; }
+  .camera-review-controls input { max-width: none; }
+}
