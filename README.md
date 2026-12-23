@@ -1088,6 +1088,13 @@ hosting setup. Separate rights, deployment configuration, and live
 verification; identify safe preparation that does not publish restricted data.
 Report evidence and blockers without configuring a remote or publishing.
 No remote was configured when this item was moved to the backlog.
+The GitHub Pages workflow builds `dist/` on pushes to `main` and on manual
+runs. Only a manual run on `main` deploys, so a push does not publish the
+catalog automatically. To deploy after verifying publishing rights, select
+**GitHub Actions** under **Settings → Pages**, then run **GitHub Pages** from
+the repository's **Actions** tab on `main`. The workflow does not enable Pages
+or publish from this working copy. It uploads the public catalog and OCR
+assets along with the app; no artwork is bundled by the workflow.
 
 ### Other ideas to revisit
 
