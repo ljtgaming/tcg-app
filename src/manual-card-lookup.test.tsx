@@ -90,33 +90,39 @@ describe('ManualCardLookup', () => {
     expect(callbacks.onPrintingChange).toHaveBeenLastCalledWith(duplicate);
   });
 
-  it('shows dependent set and variant picklists, exact selection and readable artwork/placeholders', async () => {
+  it('shows dependent sets and artwork, locks exact fields, and keeps artwork available for changing selection', async () => {
     const user = userEvent.setup();
     const callbacks = setup(catalog([base, foil, reprint]));
     await user.type(screen.getByLabelText('Card ID (if known)'), 'OP01-001');
-    const set = screen.getByRole('combobox', { name: 'Set options' });
+    const set = screen.getByRole('combobox', { name: 'Set' });
     expect(set).toHaveTextContent('Romance Dawn');
     expect(set).toHaveTextContent('Paramount War');
+    expect(screen.getByRole('option', { name: 'Romance Dawn' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Paramount War' })).toBeInTheDocument();
+    expect(screen.queryByRole('combobox', { name: 'Set options' })).not.toBeInTheDocument();
     expect(screen.queryByRole('combobox', { name: 'Variant options' })).not.toBeInTheDocument();
     await user.selectOptions(set, 'set:op01');
-    const variant = screen.getByRole('combobox', { name: 'Variant options' });
-    expect(variant).toHaveTextContent('Standard');
-    expect(variant).toHaveTextContent('Foil');
-    expect(variant).not.toHaveTextContent('Manga');
+    expect(screen.queryByRole('combobox', { name: 'Variant options' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Select variant Standard/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Select variant Foil/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Select variant Manga/ })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Select variant Standard/ })).toHaveTextContent('No artwork available');
     expect(screen.getByRole('img', { name: 'Artwork for Roronoa Zoro — Foil' })).toHaveAttribute('src', 'https://example.com/foil.png');
     await user.click(screen.getByRole('button', { name: /Select variant Foil/ }));
-    expect(screen.getByText('Variant: Foil')).toBeInTheDocument();
+    expect(screen.getByLabelText('Variant')).toHaveValue('Foil');
+    expect(screen.getByLabelText('Variant')).toHaveAttribute('readonly');
+    expect(screen.getByRole('combobox', { name: 'Set' })).toHaveValue('set:op01');
+    expect(screen.getByLabelText('Variant').closest('label')?.nextElementSibling).toBe(screen.getByRole('region', { name: 'Variant artwork' }));
+    expect(screen.queryByRole('button', { name: 'Change printing' })).not.toBeInTheDocument();
     expect(callbacks.onPrintingChange).toHaveBeenLastCalledWith(foil);
-    await user.click(screen.getByRole('button', { name: 'Change printing' }));
-    expect(screen.getByLabelText('Variant (if known)')).toHaveValue('Foil');
     expect(screen.getByRole('button', { name: /Select variant Foil/ })).toHaveAttribute('aria-pressed', 'true');
     fireEvent.error(screen.getByRole('img', { name: 'Artwork for Roronoa Zoro — Foil' }));
     expect(screen.getByText('Image unavailable')).toBeInTheDocument();
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Set options' }), 'set:op02');
-    await user.click(screen.getByRole('button', { name: 'Change printing' }));
-    expect(screen.getByLabelText('Variant (if known)')).toHaveValue('Manga');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Set' }), 'set:op02');
+    expect(screen.getByLabelText('Variant')).toHaveValue('Manga');
     expect(callbacks.onPrintingChange).toHaveBeenLastCalledWith(reprint);
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Set' }), 'custom');
+    expect(screen.getByLabelText('Variant (if known)')).toHaveValue('');
     await user.type(screen.getByLabelText('Variant (if known)'), ' custom');
     expect(callbacks.onPrintingChange).toHaveBeenLastCalledWith(undefined);
   });
@@ -138,10 +144,20 @@ describe('ManualCardLookup', () => {
   it('does not auto-select a standard variant when another variant is possible', async () => {
     const user = userEvent.setup();
     const callbacks = setup(catalog([base, foil]), { name: 'Roronoa Zoro', cardId: 'OP01-001' });
-    expect(screen.getByRole('combobox', { name: 'Variant options' })).toHaveValue('');
+    expect(screen.queryByRole('combobox', { name: 'Variant options' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Select variant Standard/ })).toHaveAttribute('aria-pressed', 'false');
     expect(callbacks.onPrintingChange).not.toHaveBeenCalled();
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Variant options' }), 'variant:["standard","base",""]');
+    await user.click(screen.getByRole('button', { name: /Select variant Standard/ }));
     expect(callbacks.onPrintingChange).toHaveBeenLastCalledWith(base);
+    expect(screen.getByLabelText('Variant')).toHaveValue('Standard');
+    expect(screen.getByLabelText('Variant')).toHaveAttribute('readonly');
+  });
+
+  it('shows missing variant metadata without inventing Standard, including on artwork', () => {
+    const missing = { ...base, id: 'missing', variantLabel: undefined, sourceVariantId: undefined };
+    setup(catalog([missing]), { name: 'Roronoa Zoro', cardId: 'OP01-001' });
+    expect(screen.getByLabelText('Variant')).toHaveValue('Variant not specified');
+    expect(screen.getByRole('button', { name: 'Select variant Variant not specified (Romance Dawn)' })).toBeInTheDocument();
   });
 
   it('offers distinct names for the same ID and clears known selection when a field is edited', async () => {
@@ -154,7 +170,7 @@ describe('ManualCardLookup', () => {
     expect(screen.getByRole('button', { name: 'Select Another Zoro (OP01-001)' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Select Roronoa Zoro (OP01-001)' }));
     expect(callbacks.onPrintingChange).toHaveBeenLastCalledWith(base);
-    await user.click(screen.getByRole('button', { name: 'Change printing' }));
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Set' }), 'custom');
     fireEvent.change(screen.getByLabelText('Set (if known)'), { target: { value: 'Custom set' } });
     expect(callbacks.onPrintingChange).toHaveBeenLastCalledWith(undefined);
     expect(screen.queryByRole('combobox', { name: 'Variant options' })).not.toBeInTheDocument();
@@ -176,8 +192,9 @@ describe('ManualCardLookup', () => {
     const user = userEvent.setup();
     const alternate = { ...foil, id: 'other', sourceVariantId: 'p2', sourceCardId: 'OP01-001_p2' };
     const callbacks = setup(catalog([foil, alternate]), { name: 'Roronoa Zoro', cardId: 'OP01-001' });
-    expect(screen.getByRole('combobox', { name: 'Variant options' })).toHaveTextContent('Foil (p1)');
-    expect(screen.getByRole('combobox', { name: 'Variant options' })).toHaveTextContent('Foil (p2)');
+    expect(screen.queryByRole('combobox', { name: 'Variant options' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Select variant Foil (p1) (Romance Dawn)' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Select variant Foil (p2) (Romance Dawn)' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Select variant Foil (p2) (Romance Dawn)' }));
     expect(callbacks.onPrintingChange).toHaveBeenLastCalledWith(alternate);
   });

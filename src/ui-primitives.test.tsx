@@ -132,14 +132,14 @@ describe('PrintingSummary', () => {
     const { rerender } = render(<PrintingSummary printing={{ ...printing, cardId: undefined, setLabel: undefined, variantLabel: undefined, sourceVariantId: undefined }} />);
     expect(screen.getByText('Card ID unknown')).toBeInTheDocument();
     expect(screen.getByText('Set unknown')).toBeInTheDocument();
-    expect(screen.getByText('Standard / unspecified variant')).toBeInTheDocument();
+    expect(screen.getByText('Variant not specified')).toBeInTheDocument();
     expect(screen.queryByText('Unknown printing')).not.toBeInTheDocument();
     rerender(<PrintingSummary printing={{ ...printing, known: false }} />);
     expect(screen.getByText('Foil')).toBeInTheDocument();
     expect(screen.getByText('Unknown printing')).toBeInTheDocument();
     rerender(<PrintingSummary printing={{ ...printing, known: false, variantLabel: undefined, sourceVariantId: undefined }} />);
     expect(screen.getByText('Unknown printing')).toBeInTheDocument();
-    expect(screen.queryByText('Standard / unspecified variant')).not.toBeInTheDocument();
+    expect(screen.queryByText('Variant not specified')).not.toBeInTheDocument();
     rerender(<PrintingSummary printing={{ ...printing, variantLabel: undefined }} />);
     expect(screen.getByText('Variant p1')).toBeInTheDocument();
   });

@@ -3,7 +3,9 @@ import { displaySet, printingLabel } from './model';
 
 export type CameraProgress = { status: string; progress: number };
 export type CameraMatch = { printing: Printing; match: 'id' | 'name' | 'japanese' };
+export type CameraBaseMatch = CameraMatch & { printings: Printing[] };
 export type CameraRecognition = { text: string; cardIds: string[]; matches: CameraMatch[] };
+export type CameraScanEvidence = { photo?: string; text: string; status: string };
 export type CameraRequest = {
   signal?: AbortSignal;
   onProgress?: (progress: CameraProgress) => void;
@@ -137,6 +139,22 @@ export function findCameraMatches(catalog: Catalog | undefined, text: string): C
     if (nameScores.get(printing.id) === best) matches.set(printing.id, { printing, match: 'name' });
   }
   return { text, cardIds, matches: [...matches.values()].slice(0, 30) };
+}
+
+export function cameraBaseMatches(matches: CameraMatch[]): CameraBaseMatch[] {
+  const groups = new Map<string, CameraBaseMatch>();
+  const rank = (printing: Printing) => printing.sourceVariantId === 'base' || (printing.sourceCardId === printing.cardId && !printing.sourceVariantId && !printing.variantLabel) ? 0 : !printing.sourceVariantId && !printing.variantLabel ? 1 : 2;
+  for (const match of matches) {
+    const { printing } = match;
+    const name = normalize(printing.name);
+    const key = printing.cardId ? `id:${printing.cardId.toLowerCase()}:${name}` : `name:${name || printing.id}`;
+    const group = groups.get(key);
+    if (group) {
+      if (!group.printings.some((item) => item.id === printing.id)) group.printings.push(printing);
+      if (rank(printing) < rank(group.printing)) group.printing = printing;
+    } else groups.set(key, { ...match, printings: [printing] });
+  }
+  return [...groups.values()];
 }
 
 export function cameraPrintingSummary(printing: Printing): string {

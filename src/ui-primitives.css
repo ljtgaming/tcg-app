@@ -18,3 +18,26 @@
 .ui-printing-summary > * { min-width: 0; }
 .ui-printing-summary .printing-summary-id { color: var(--accent, #79a8ff); }
 .ui-printing-summary .printing-summary-set, .ui-printing-summary .printing-summary-variant { color: var(--muted, #a0aec3); }
+.shared-search { min-width: 0; }
+.shared-search > label { display: block; margin: .6rem 0 .25rem; color: var(--muted); font-size: .8rem; }
+.shared-search-field { position: relative; max-width: 490px; }
+.shared-search-field > svg { position: absolute; left: .65rem; top: 50%; transform: translateY(-50%); width: 18px; height: 18px; color: var(--accent); pointer-events: none; }
+.shared-search-field > input:not([type=radio]):not([type=file]) { margin-top: 0; padding-left: 2.2rem; padding-right: 2.75rem; }
+.shared-search-field > input::-webkit-search-cancel-button { display: none; }
+.shared-search-field .shared-search-clear { position: absolute; right: 0; top: 0; display: grid; place-items: center; min-height: 44px; width: 44px; padding: 0; border: 0; background: transparent; color: var(--accent); }
+.shared-search-field .shared-search-clear:hover { background: var(--surface-raised); color: var(--accent-strong); }
+.shared-search-clear svg { width: 18px; height: 18px; }
+.shared-results { min-width: 0; }
+.shared-results > .section-heading { margin: .6rem 0; align-items: center; }
+.shared-results > .section-heading:has(.card-picker-count) { margin-bottom: 0; }
+.shared-results > .load-more { margin-top: .75rem; }
+.shared-results > .empty { margin: 0; }
+.shared-results-empty-inline { padding: .65rem; border: 1px dashed var(--border); border-radius: .4rem; color: var(--muted); }
+.disclosure { min-width: 0; width: 100%; }
+.disclosure h2 { margin: 0; }
+.disclosure-toggle { display: flex; align-items: center; gap: .55rem; width: 100%; min-height: 44px; padding: .35rem .5rem; justify-content: flex-start; border: 1px solid transparent; background: transparent; color: var(--text); text-align: left; font: inherit; font-weight: 700; }
+.disclosure-toggle:hover { background: var(--surface-raised); color: var(--accent-strong); }
+.disclosure-toggle:focus-visible { outline: 2px solid var(--warning); outline-offset: 3px; }
+.disclosure-indicator { margin-left: auto; color: var(--accent); font-size: 1rem; line-height: 1; }
+.disclosure-icon { display: grid; place-items: center; flex: none; }
+.disclosure-content:not([hidden]) { margin-top: .4rem; }

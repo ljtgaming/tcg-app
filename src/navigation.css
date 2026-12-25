@@ -37,20 +37,13 @@
     gap: .25rem;
   }
 
-  .sidebar nav.navigation button[aria-current='page'] {
-    flex-basis: auto;
-    width: max-content;
-    min-width: 44px;
-    padding-inline: .5rem;
-  }
-
   .sidebar nav.navigation button svg {
     display: block;
     width: 20px;
     height: 20px;
   }
 
-  .sidebar nav.navigation button:not([aria-current='page']) .navigation-text { display: none; }
+  .sidebar nav.navigation .navigation-text { display: none; }
 
   .sidebar nav.navigation button[aria-current='page']::after {
     top: auto;

@@ -60,6 +60,7 @@ test('inventory backup is visible and malformed imports preserve owned data', as
   await page.getByRole('button', { name: 'Continue to quantity' }).click();
   await page.getByRole('button', { name: 'Save to inventory' }).click();
   await page.getByRole('button', { name: 'My Inventory (1)' }).click();
+  await page.getByRole('button', { name: 'Inventory backup and restore' }).click();
   await expect(page.getByRole('button', { name: /Export.*inventory/ })).toBeVisible();
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: /Export.*inventory/ }).click();
@@ -77,6 +78,7 @@ test('an exported inventory can be previewed and restored after removal', async 
   await page.getByLabel('Quantity').fill('4');
   await page.getByRole('button', { name: 'Save to inventory' }).click();
   await page.getByRole('button', { name: 'My Inventory (4)' }).click();
+  await page.getByRole('button', { name: 'Inventory backup and restore' }).click();
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: /Export.*inventory/ }).click();
   const path = await (await download).path();
@@ -104,6 +106,7 @@ test('public catalog printing aliases survive an inventory download and restore'
   await page.getByRole('radio', { name: 'Confirm this exact printing' }).check();
   await page.getByRole('button', { name: 'Save to inventory' }).click();
   await page.getByRole('button', { name: 'My Inventory (1)' }).click();
+  await page.getByRole('button', { name: 'Inventory backup and restore' }).click();
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export inventory' }).click();
   const path = await (await download).path();
@@ -121,6 +124,7 @@ test('public catalog printing aliases survive an inventory download and restore'
   await expect(page.getByRole('region', { name: 'Owned cards' }).getByText('Qty: 1')).toBeVisible();
   await page.reload();
   await page.getByRole('button', { name: 'My Inventory (1)' }).click();
+  await page.getByRole('button', { name: 'Inventory backup and restore' }).click();
   const restoredDownload = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export inventory' }).click();
   const restoredPath = await (await restoredDownload).path();
@@ -137,6 +141,7 @@ test('selling posts and backup controls fit a narrow mobile viewport', async ({ 
   await expect(page.getByRole('heading', { name: /Selling posts/, level: 1 })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.getByRole('button', { name: 'My Inventory (0)' }).click();
+  await page.getByRole('button', { name: 'Inventory backup and restore' }).click();
   await expect(page.getByRole('button', { name: /Export.*inventory/ })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });

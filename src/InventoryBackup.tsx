@@ -5,6 +5,7 @@ import {
   readInventoryBackupFile, readLastInventoryExport, recordInventoryExport,
 } from './inventory-backup';
 import type { InventoryConflictChoice, InventoryConflictResolution, InventoryRestoreItem, InventoryRestoreMode, InventoryRestorePreview } from './inventory-backup';
+import Disclosure from './Disclosure';
 
 export type InventoryBackupProps = {
   rows: InventoryRow[];
@@ -16,7 +17,7 @@ const detailFields = {
   quantity: 'Quantity',
   language: 'Language',
   condition: 'Condition',
-  finish: 'Finish / variant',
+  finish: 'Finish / treatment',
   location: 'Storage location',
   notes: 'Notes',
 } as const;
@@ -140,6 +141,7 @@ function Preview({ preview }: { preview: InventoryRestorePreview }) {
 
 export function InventoryBackup({ rows, onApply, disabled = false }: InventoryBackupProps) {
   const [last, setLast] = useState(initialExport);
+  const [open, setOpen] = useState(Boolean(last.error));
   const [imported, setImported] = useState<InventoryRow[]>();
   const [filename, setFilename] = useState('');
   const [mode, setMode] = useState<InventoryRestoreMode>('merge');
@@ -170,6 +172,7 @@ export function InventoryBackup({ rows, onApply, disabled = false }: InventoryBa
 
   async function importFile(file: File) {
     const current = ++request.current;
+    setOpen(true);
     setError(''); setSuccess(''); setImported(undefined); setFilename(file.name); setMode('merge'); setResolutions({}); setConfirmed(false); setBusy('import');
     try {
       const backup = parseInventoryBackup(await readInventoryBackupFile(file));
@@ -199,8 +202,8 @@ export function InventoryBackup({ rows, onApply, disabled = false }: InventoryBa
     finally { setBusy(undefined); }
   }
 
-  return <section className="inventory-backup panel" aria-labelledby="inventory-backup-heading">
-    <h2 id="inventory-backup-heading">Inventory backup and restore</h2>
+  return <section className="inventory-backup panel" aria-label="Inventory backup and restore">
+    <Disclosure title="Inventory backup and restore" heading open={open} onChange={setOpen}>
     <p>Inventory is stored only in this browser. Clearing browser data or browser eviction can erase it; this is not a cloud backup. Export and keep another copy somewhere safe.</p>
     <p className="inventory-backup-hint">Backups include owned inventory only, not the catalog or selling-post history.</p>
     <p>Last export: {last.value ? <time dateTime={last.value}>{new Date(last.value).toLocaleString()}</time> : 'never'}</p>
@@ -231,6 +234,7 @@ export function InventoryBackup({ rows, onApply, disabled = false }: InventoryBa
       {mode === 'replace' && <label className="inventory-backup-confirm"><input type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} disabled={unavailable} /> I confirm replacement; current rows not in this backup will be removed.</label>}
       <div className="inventory-backup-actions"><button type="button" disabled={unavailable || (mode === 'replace' && !confirmed)} onClick={() => void apply()}>{busy === 'apply' ? 'Applying…' : mode === 'replace' ? 'Replace inventory' : 'Apply import'}</button><button type="button" className="secondary" disabled={unavailable} onClick={() => { setImported(undefined); setFilename(''); setResolutions({}); setConfirmed(false); setError(''); setSuccess(''); }}>Cancel import</button></div>
     </div>}
+    </Disclosure>
   </section>;
 }
 

@@ -1,6 +1,8 @@
 .camera-entry { min-width: 0; }
 .camera-entry input[hidden] { display: none; }
 .scan-cards { min-width: 0; }
+.scan-cards > .scan-disclosure { display: flex; justify-content: flex-start; gap: .5rem; width: 100%; min-height: 44px; padding: .35rem .65rem; font-size: .8rem; }
+.scan-disclosure-indicator { margin-left: auto; font-size: 1rem; line-height: 1; }
 .scan-cards-content:not([hidden]) { display: grid; gap: .75rem; margin-top: .75rem; }
 .scan-mode { display: grid; gap: .4rem; color: var(--muted, #a0aec3); font-size: .85rem; }
 .scan-mode > div { display: flex; flex-wrap: wrap; gap: .5rem; }
@@ -25,7 +27,22 @@
 .camera-entry-results li button { width: 100%; justify-content: flex-start; align-items: flex-start; flex-direction: column; text-align: left; overflow-wrap: anywhere; }
 .camera-entry-results li span, .camera-entry-results li small { color: var(--muted, #a0aec3); font-size: .8rem; }
 .camera-entry-results li small { display: block; margin: .15rem 0 0 .15rem; }
+.camera-entry-results .camera-entry-match-toggle { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.camera-entry-match-toggle strong, .camera-entry-match-toggle > span:not(.camera-entry-match-indicator) { grid-column: 1; }
+.camera-entry-match-toggle .camera-entry-match-indicator { grid-column: 2; grid-row: 1 / span 2; align-self: center; font-size: 1rem; }
+.camera-entry-match-content:not([hidden]) { margin-top: .5rem; }
+.camera-entry-match-content .selling-scan-printing { margin: 0; }
 .camera-entry .error { margin: .75rem 0; }
+.scan-evidence { display: flex; align-items: center; gap: .65rem; min-width: 0; margin: .6rem 0; }
+.scan-evidence img { flex: none; width: 62px; height: 85px; object-fit: contain; border: 1px solid var(--border); border-radius: .3rem; background: var(--surface-raised); }
+.scan-evidence > div { min-width: 0; }
+.scan-evidence p, .scan-evidence small { margin: .15rem 0; color: var(--muted); font-size: .8rem; overflow-wrap: anywhere; }
+.scan-evidence details { font-size: .8rem; }
+.scan-evidence summary { min-height: 36px; cursor: pointer; align-content: center; }
+.scan-evidence pre { margin: .2rem 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.entry-dialog > .scan-evidence { flex: none; margin: 0; padding: .25rem 1.4rem .75rem; border-bottom: 1px solid var(--border); }
+.entry-dialog > .scan-evidence img { width: 48px; height: 66px; }
+.entry-dialog > .scan-evidence:has(details[open]) { max-height: 145px; overflow-y: auto; }
 .camera-review-list { list-style: none; padding: 0; display: grid; gap: .8rem; margin: .8rem 0; }
 .camera-review-row { min-width: 0; border: 1px solid var(--border, #2a3b52); border-radius: .5rem; padding: .75rem; }
 .camera-review-row-heading, .camera-review-controls { display: flex; align-items: center; flex-wrap: wrap; gap: .6rem; }
@@ -61,8 +78,11 @@
 .camera-review-search li small { color: var(--muted, #a0aec3); font-size: .8rem; }
 .camera-review-footer { margin-top: .8rem; }
 @media (max-width: 480px) {
+  .scan-cards > .scan-disclosure { font-size: .75rem; padding: .3rem .4rem; }
   .camera-entry-actions { flex-direction: column; }
   .camera-entry-actions button { flex-basis: auto; }
+  .entry-dialog > .scan-evidence { padding: .15rem 1rem .5rem; }
+  .entry-dialog > .scan-evidence img { width: 42px; height: 58px; }
   .camera-review-row { padding: .6rem; }
   .camera-review-controls { align-items: stretch; }
   .camera-review-controls label, .camera-review-controls button { width: 100%; }

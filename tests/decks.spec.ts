@@ -1,5 +1,33 @@
 import { expect, test } from '@playwright/test';
 
+test('deck search waits for a query and preserves selected cards when cleared', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 700 });
+  await page.route('**/catalog/one-piece.csv', (route) => route.fulfill({ status: 404 }));
+  await page.route('https://asia-en.onepiece-cardgame.com/**', (route) => route.abort());
+  await page.goto('/');
+  await page.getByLabel('Import catalog CSV').setInputFiles('src/fixtures/catalog.csv');
+  await expect(page.getByRole('heading', { name: 'Monkey.D.Luffy' }).first()).toBeVisible();
+  await page.getByRole('button', { name: 'Decks' }).click();
+  const region = page.getByRole('region', { name: 'Decks' });
+  const results = region.getByRole('region', { name: 'Add catalog cards' });
+  const search = results.getByRole('searchbox');
+  await expect(results.getByText('Search by card name or ID, or scan a card to see exact printings.')).toBeVisible();
+  await expect(results.getByRole('button', { name: /^Add / })).toHaveCount(0);
+  await search.fill('   ');
+  await expect(results.getByRole('button', { name: /^Add / })).toHaveCount(0);
+  await search.fill('OP16-015');
+  await expect(results.getByText('2 matching printings')).toBeVisible();
+  await results.getByRole('button', { name: /Add Monkey.D.Luffy.*p1/ }).click();
+  await search.fill('no-such-card');
+  await expect(results.getByText('No matching catalog cards. Try another name or card ID.')).toBeVisible();
+  await expect(region.getByRole('spinbutton', { name: /Quantity for Monkey.D.Luffy.*p1/ })).toHaveValue('1');
+  await search.fill('');
+  await expect(results.getByText('Search by card name or ID, or scan a card to see exact printings.')).toBeVisible();
+  await expect(region.getByRole('spinbutton', { name: /Quantity for Monkey.D.Luffy.*p1/ })).toHaveValue('1');
+  await expect(page.getByRole('button', { name: 'My Inventory (0)' })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
 test('deck editing, ownership and local reload are isolated from inventory', async ({ page }) => {
   await page.route('**/catalog/one-piece.csv', (route) => route.fulfill({ status: 404 }));
   await page.route('https://asia-en.onepiece-cardgame.com/**', (route) => route.abort());

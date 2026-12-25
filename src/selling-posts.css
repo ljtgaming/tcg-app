@@ -55,9 +55,17 @@
 .selling-posts-view pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; font: inherit; }
 .selling-posts-scanning { margin-bottom: .75rem; }
 .selling-posts-scanning .scan-cards { width: 100%; }
+.selling-scan-printing { padding: .75rem; margin: .75rem 0; border: 1px solid var(--accent); border-radius: .4rem; }
+.selling-scan-printing-heading { display: flex; align-items: center; justify-content: space-between; gap: .5rem; }
+.selling-scan-printing-heading h4 { margin: 0; }
+.selling-scan-printing > p { margin: .6rem 0; color: var(--selling-muted); }
+.selling-scan-printing > button { margin-top: .6rem; }
+.selling-scan-variants { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 100px), 1fr)); gap: .5rem; margin-top: .75rem; }
+.selling-scan-variants button { display: grid; align-content: start; padding: .4rem; white-space: normal; }
+.selling-scan-variants button[aria-pressed=true] { border: 2px solid var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.selling-scan-variants .card-art { height: 85px; width: 100%; }
 .selling-posts-scanner { border-top: 1px solid var(--selling-border); padding-top: .75rem; }
 .selling-posts-search { position: relative; }
-.selling-posts-search > svg { position: absolute; left: .65rem; bottom: 13px; width: 18px; height: 18px; color: var(--accent); pointer-events: none; }
 .selling-posts-search input { padding-left: 2.2rem; }
 .card-picker { min-width: 0; }
 .card-picker label { display: block; margin: .6rem 0 .25rem; font-size: .85rem; }
@@ -70,6 +78,11 @@
 .card-picker-count { margin-top: .6rem; }
 .card-picker-empty { padding: .65rem; border: 1px dashed var(--border, #2a3b52); border-radius: .4rem; }
 .card-picker-results li { justify-content: flex-start; }
+.card-picker-results li > .card-compact { min-width: 0; }
+.card-picker-results li .card-compact span { display: initial; }
+.card-picker-results li .card-compact p { margin: 0; }
+.card-picker-results li .card-compact .card-actions { margin: 0; }
+.card-picker-results li .card-compact .card-art { flex: none; }
 .card-picker-results .card-picker-item { flex: 1; }
 .card-picker-results .card-picker-item { font-size: .8rem; }
 .card-picker-results .card-picker-item > strong { flex-basis: 100%; font-size: .95rem; }

@@ -195,8 +195,17 @@ export function relatedPrintings(catalog: Catalog | undefined, printing: Printin
     && (printing.id.startsWith('unknown:') ? unknownPrintingId(other) !== printing.id && !other.legacyIds?.includes(printing.id) : true));
 }
 
+export function printingVariantLabel(printing: Printing): string | undefined {
+  const explicit = printing.variantLabel || printing.sourceVariantId;
+  if (explicit && /^(standard|base)$/i.test(explicit)) return 'Standard';
+  if (printing.variantLabel) return printing.variantLabel;
+  if (printing.sourceVariantId) return `Variant ${printing.sourceVariantId}`;
+  const explicitBase = (id: string) => id.startsWith('catalog:') && id.endsWith(',"base",""]');
+  return printing.origin === 'catalog' && (explicitBase(printing.id) || printing.legacyIds?.some(explicitBase)) ? 'Standard' : undefined;
+}
+
 export function printingLabel(printing: Printing): string {
-  const variant = printing.variantLabel || (printing.sourceVariantId ? `Variant ${printing.sourceVariantId}` : undefined);
+  const variant = printingVariantLabel(printing);
   if (!printing.known) return variant ? `Unknown printing · ${variant}` : 'Unknown printing';
-  return variant || 'Standard / unspecified variant';
+  return variant || 'Variant not specified';
 }

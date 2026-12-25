@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Catalog, Printing } from './model';
 import CameraEntry from './CameraEntry';
-import { cameraAssetPaths, cameraImageFile, extractCameraCardIds, findCameraMatches, recognizeCameraImage } from './camera-entry';
+import { cameraAssetPaths, cameraBaseMatches, cameraImageFile, extractCameraCardIds, findCameraMatches, recognizeCameraImage } from './camera-entry';
 
 const mocks = vi.hoisted(() => ({
   createWorker: vi.fn(), recognize: vi.fn(), terminate: vi.fn(), setParameters: vi.fn(),
@@ -50,6 +50,21 @@ describe('camera recognition helpers', () => {
     expect(findCameraMatches(catalog, 'Roronoa\nZoro').matches).toEqual([{ printing: zoro, match: 'name' }, { printing: foil, match: 'name' }]);
     expect(findCameraMatches(catalog, 'There are no legible words').matches).toEqual([]);
     expect(findCameraMatches(undefined, 'OP01-001').matches).toEqual([]);
+    expect(catalog.printings).toEqual([zoro, foil, luffy]);
+  });
+
+  it('groups scan variants by base card without inventing or merging a printing', () => {
+    const crossSet = { ...foil, id: 'cross-set', setId: 'OP02', setLabel: 'Other set' };
+    const differentName = { ...zoro, id: 'different-name', name: 'Another card' };
+    const base = { ...zoro, id: 'base', variantLabel: undefined, sourceCardId: 'OP01-001' };
+    const matches = [zoro, foil, crossSet, luffy, differentName, base].map((printing) => ({ printing, match: 'id' as const }));
+    const groups = cameraBaseMatches(matches);
+    expect(groups).toHaveLength(3);
+    expect(groups[0].printing).toBe(base);
+    expect(groups[0].printings).toEqual([zoro, foil, crossSet, base]);
+    expect(groups[1].printing).toBe(luffy);
+    expect(groups[2].printing).toBe(differentName);
+    expect(cameraBaseMatches([{ printing: foil, match: 'id' }, { printing: zoro, match: 'id' }])[0].printing).toBe(foil);
     expect(catalog.printings).toEqual([zoro, foil, luffy]);
   });
 

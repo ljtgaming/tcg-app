@@ -41,6 +41,9 @@ describe('CardPicker', () => {
     await user.clear(search);
     await user.type(search, 'missing');
     expect(screen.getByText(/No matching catalog cards/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Clear search catalog' }));
+    expect(search).toHaveFocus();
+    expect(screen.getByText('4 matching printings')).toBeInTheDocument();
   });
 
   it('supports controlled search, a custom item, a limit and empty catalogs', async () => {
@@ -82,6 +85,7 @@ describe('CardPicker', () => {
     const details = vi.fn();
     render(<CardPicker catalog={catalog} query="Zoro" onQueryChange={vi.fn()} onSelect={select} onDetails={details} />);
     const trigger = screen.getByRole('button', { name: /Card details for Zoro.*Foil/ });
+    expect(within(trigger).getByText('Details')).toBeInTheDocument();
     await user.click(within(trigger).getByText('Zoro'));
     expect(details).toHaveBeenCalledExactlyOnceWith(foil, trigger);
     expect(select).not.toHaveBeenCalled();

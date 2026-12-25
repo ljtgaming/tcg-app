@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { mergeCatalog, parseCatalog, searchCatalog, unknownPrinting } from './catalog';
+import { printingLabel } from './model';
 import fixture from './fixtures/catalog.csv?raw';
 import publicCatalog from '../public/catalog/one-piece.csv?raw';
 
@@ -23,6 +24,16 @@ describe('catalog CSV', () => {
     expect(luffy[0]).toMatchObject({ cardId: 'OP16-015', sourceCardId: 'OP16-015_p1', setId: 'OP-16', known: true });
     expect(luffy[0].imageReference).toBe('https://asia-en.onepiece-cardgame.com/images/cardlist/card/OP16-015_p1.png');
     expect(searchCatalog(catalog, 'show')[0].name).toContain("Let's Show 'Em,");
+  });
+
+  it('distinguishes explicit Standard variants from missing variant metadata', () => {
+    const standard = parseCatalog('cardId,name,cardset,variant\nX,Example,Set,Standard', 'standard.csv').printings[0];
+    const missing = parseCatalog('cardId,name,cardset\nX,Example,Set', 'missing.csv').printings[0];
+    const base = parseCatalog(embedded([{ sourceCardId: 'X', sourceVariantId: '-', cardset: 'Set' }]), 'base.csv').printings.find((printing) => printing.id.endsWith(',"base",""]'));
+    expect(printingLabel(standard)).toBe('Standard');
+    expect(printingLabel(missing)).toBe('Variant not specified');
+    expect(base).toBeDefined();
+    if (base) expect(printingLabel(base)).toBe('Standard');
   });
 
   it('does not infer exact printing from an image or merge unknown candidates', () => {

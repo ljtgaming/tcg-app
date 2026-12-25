@@ -19,6 +19,8 @@ type ManualCardLookupProps = {
   onSetChange: (value: string) => void;
   onVariantChange: (value: string) => void;
   onPrintingChange: (printing?: Printing) => void;
+  prefilled?: boolean;
+  scanSelection?: boolean;
 };
 
 function Thumbnail({ printing, label }: { printing: Printing; label: string }) {
@@ -33,15 +35,16 @@ function OfficialArtworkLink({ printing }: { printing: Printing }) {
   return resolved.source ? <a href={resolved.source} target="_blank" rel="noopener noreferrer" aria-label={`Open official image for ${printing.name} (${manualVariantLabel(printing)})`}>Open official image</a> : null;
 }
 
-export default function ManualCardLookup({ catalog, name, cardId, set, variant, onNameChange, onCardIdChange, onSetChange, onVariantChange, onPrintingChange }: ManualCardLookupProps) {
+export default function ManualCardLookup({ catalog, name, cardId, set, variant, onNameChange, onCardIdChange, onSetChange, onVariantChange, onPrintingChange, prefilled = false, scanSelection = false }: ManualCardLookupProps) {
   const id = useId();
   const auto = useRef<{ name?: string; cardId?: string }>({});
-  const [dismissed, setDismissed] = useState(false);
+  const [dismissed, setDismissed] = useState(prefilled);
   const [active, setActive] = useState<'name' | 'cardId'>('name');
   const [chosen, setChosen] = useState<string>();
   const [chosenPrinting, setChosenPrinting] = useState<string>();
   const [chosenVariant, setChosenVariant] = useState<string>();
-  const [changing, setChanging] = useState(false);
+  const [suggested, setSuggested] = useState<string | undefined>(scanSelection ? variant : undefined);
+  const [custom, setCustom] = useState(false);
   const fields = { name, cardId, set, variant };
   const query = active === 'cardId' ? cardId : name;
   const matches = manualCardMatches(catalog, query, active);
@@ -50,11 +53,11 @@ export default function ManualCardLookup({ catalog, name, cardId, set, variant, 
   const selectedSet = manualOptionFor(sets, set);
   const effectiveSet = selectedSet || (!set.trim() && sets.length === 1 ? sets[0] : undefined);
   const variants = manualVariantOptions(effectiveSet?.printings || (sets.length === 1 ? printings : []), effectiveSet?.value || set);
-  const selectedVariant = manualOptionFor(variants, variant) || variants.find((option) => option.key === chosenVariant);
   const exact = manualExactPrinting(printings, { set, variant });
 
   function editName(value: string) {
-    setActive('name'); setDismissed(false); setChosen(undefined); setChosenPrinting(undefined); setChosenVariant(undefined);
+    setActive('name'); setDismissed(false); setCustom(false); setChosen(undefined); setChosenPrinting(undefined); setChosenVariant(undefined);
+    setSuggested(undefined);
     onPrintingChange(undefined);
     onNameChange(value);
     if (auto.current.name) auto.current.name = undefined;
@@ -67,7 +70,8 @@ export default function ManualCardLookup({ catalog, name, cardId, set, variant, 
   }
 
   function editCardId(value: string) {
-    setActive('cardId'); setDismissed(false); setChosen(undefined); setChosenPrinting(undefined); setChosenVariant(undefined);
+    setActive('cardId'); setDismissed(false); setCustom(false); setChosen(undefined); setChosenPrinting(undefined); setChosenVariant(undefined);
+    setSuggested(undefined);
     onPrintingChange(undefined);
     onCardIdChange(value);
     if (auto.current.cardId) auto.current.cardId = undefined;
@@ -80,8 +84,9 @@ export default function ManualCardLookup({ catalog, name, cardId, set, variant, 
   }
 
   function choose(match: ManualCardMatch) {
-    setDismissed(true); setChosen(match.key);
+    setDismissed(true); setChosen(match.key); setCustom(false);
     setChosenVariant(undefined);
+    setSuggested(undefined);
     const nextName = match.name;
     const nextId = match.cardId || '';
     auto.current = {};
@@ -99,37 +104,45 @@ export default function ManualCardLookup({ catalog, name, cardId, set, variant, 
     const printing = preferredPrinting?.known ? preferredPrinting : manualExactPrinting(match.printings, { set: nextSet?.value || '', variant: nextVariant?.value || '' });
     setChosenPrinting(printing?.id);
     if (nextVariant) setChosenVariant(nextVariant.key);
+    if (scanSelection && !preferredPrinting && nextVariants.length === 1) setSuggested(nextVariant?.value || '');
     onPrintingChange(printing);
-    if (printing) setChanging(false);
   }
 
   function editSet(value: string) {
     setChosen(undefined); setChosenPrinting(undefined); setChosenVariant(undefined); onSetChange(value); onPrintingChange(undefined);
+    setSuggested(undefined);
   }
 
   function editVariant(value: string) {
     setChosen(undefined); setChosenPrinting(undefined); setChosenVariant(undefined); onVariantChange(value); onPrintingChange(undefined);
+    setSuggested(undefined);
   }
 
   function selectSet(option: ManualCardOption) {
-    setChosen(undefined); setChosenPrinting(undefined); setChosenVariant(undefined); onSetChange(option.value);
+    setCustom(false); setChosen(undefined); setChosenPrinting(undefined); setChosenVariant(undefined); onSetChange(option.value);
     const next = manualVariantOptions(option.printings, option.value);
     const same = manualOptionFor(next, variant);
     const nextVariant = same || (next.length === 1 ? next[0] : undefined);
     if (same?.value !== variant) onVariantChange(nextVariant?.value || '');
+    setSuggested(scanSelection && !same && next.length === 1 ? nextVariant?.value || '' : undefined);
     const printing = manualExactPrinting(option.printings, { set: option.value, variant: nextVariant?.value || '' });
     if (nextVariant) setChosenVariant(nextVariant.key);
     setChosenPrinting(printing?.id);
     onPrintingChange(printing);
-    if (printing) setChanging(false);
   }
 
   function selectVariant(option: ManualCardOption, selected?: Printing) {
-    setChosen(undefined); setChosenVariant(option.key); onVariantChange(option.value);
+    setCustom(false); setChosen(undefined); setChosenVariant(option.key); onVariantChange(option.value);
+    setSuggested(undefined);
     const printing = selected?.known ? selected : option.printings.length === 1 && option.printings[0].known ? option.printings[0] : undefined;
     setChosenPrinting(printing?.id);
     onPrintingChange(printing);
-    if (printing) setChanging(false);
+  }
+
+  function customPrinting() {
+    setCustom(true); setChosen(undefined); setChosenPrinting(undefined); setChosenVariant(undefined);
+    setSuggested(undefined);
+    onSetChange(''); onVariantChange(''); onPrintingChange(undefined);
   }
 
   const suggestionVisible = !dismissed && Boolean(query.trim()) && (matches.length > 0);
@@ -138,10 +151,20 @@ export default function ManualCardLookup({ catalog, name, cardId, set, variant, 
   return <>
     <label>Card name<input value={name} onFocus={() => setActive('name')} onChange={(event) => editName(event.target.value)} required /></label>
     <label>Card ID (if known)<input value={cardId} onFocus={() => setActive('cardId')} onChange={(event) => editCardId(event.target.value)} /></label>
-    {exact && !changing ? <div style={{ gridColumn: '1 / -1' }}><p>Set: {manualSetValue(exact) || 'Set unknown'}</p><p>Variant: {manualVariantLabel(exact)}</p><button type="button" className="secondary" onClick={() => setChanging(true)}>Change printing</button></div> : <>
-      <label>Set (if known)<input value={set} onChange={(event) => editSet(event.target.value)} /></label>
-      <label>Variant (if known)<input value={variant} onChange={(event) => editVariant(event.target.value)} /></label>
-    </>}
+    {sets.length ? <label htmlFor={`${id}-set`}>Set<select id={`${id}-set`} value={custom ? 'custom' : selectedSet?.key || ''} onChange={(event) => { if (event.target.value === 'custom') { customPrinting(); return; } const option = sets.find((entry) => entry.key === event.target.value); if (option) selectSet(option); else editSet(''); }}>
+      <option value="">Choose a set</option>
+      {sets.map((option) => <option key={option.key} value={option.key}>{option.label}</option>)}
+      <option value="custom">Enter a custom set / variant</option>
+    </select></label> : <label>Set (if known)<input value={set} onChange={(event) => editSet(event.target.value)} /></label>}
+    {custom && sets.length > 0 && <label>Set (if known)<input value={set} onChange={(event) => editSet(event.target.value)} /></label>}
+    {exact && !custom ? <label>Variant<input readOnly value={manualVariantLabel(exact)} /></label> : <label>Variant (if known)<input value={variant} onChange={(event) => editVariant(event.target.value)} /></label>}
+    {scanSelection && <p className="hint" style={{ gridColumn: '1 / -1' }}>{exact && suggested === variant ? 'Suggested variant — select it to confirm your choice, or choose another. Artwork alone does not identify a printing.' : !exact ? 'No exact variant selected. Choose one, or continue with a manual/unknown entry.' : 'Printing selected. Artwork alone does not identify it.'}</p>}
+    {variants.length > 0 && <div role="region" aria-label="Variant artwork" style={{ gridColumn: '1 / -1', minWidth: 0, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 105px), 1fr))', gap: '.5rem', marginTop: '.5rem' }}>
+      {variants.flatMap((option) => option.printings.map((printing) => <div key={printing.id} style={{ display: 'grid', gap: '.25rem' }}><button type="button" className="secondary manual-variant-choice" aria-label={`Select variant ${option.label}${manualSetValue(printing) ? ` (${manualSetValue(printing)})` : ''}${option.printings.length > 1 && printing.sourceCardId ? ` ${printing.sourceCardId}` : ''}`} aria-pressed={!custom && (chosenPrinting === printing.id || (!scanSelection && exact?.id === printing.id) || (!chosenPrinting && chosenVariant === option.key && option.printings.length === 1 && (!scanSelection || suggested !== option.value)))} style={{ padding: '.4rem', whiteSpace: 'normal', alignItems: 'start' }} onClick={() => { if (effectiveSet && !set) onSetChange(effectiveSet.value); selectVariant(option, printing); }}>
+        <Thumbnail printing={printing} label={option.label} />
+        {scanSelection && suggested === option.value && exact?.id === printing.id && <small>Suggested variant</small>}
+      </button><OfficialArtworkLink printing={printing} /></div>))}
+    </div>}
     {suggestionVisible && <div role="region" style={{ gridColumn: '1 / -1', minWidth: 0 }} aria-label="Catalog suggestions">
       <p className="hint" id={`${id}-suggestions`} aria-live="polite">{matches.length > 1 ? 'More than one card matches. Choose the exact card.' : 'Catalog match — choose a card to confirm its details.'}</p>
       <div style={{ display: 'grid', gap: '.4rem', marginTop: '.4rem' }}>
@@ -150,24 +173,5 @@ export default function ManualCardLookup({ catalog, name, cardId, set, variant, 
       {matches.length > 20 && <p className="hint">Showing the first 20 matches. Refine the name or card ID to narrow the list.</p>}
     </div>}
     {noMatch && <p className="hint" aria-live="polite" style={{ gridColumn: '1 / -1' }}>No catalog match. You can continue with a manual entry, including a name without a card ID.</p>}
-    {sets.length > 0 && (!exact || changing) && <div style={{ gridColumn: '1 / -1', minWidth: 0 }}>
-      <label htmlFor={`${id}-set`}>Set options</label>
-      <select id={`${id}-set`} value={selectedSet?.key || ''} onChange={(event) => { const option = sets.find((entry) => entry.key === event.target.value); if (option) selectSet(option); else editSet(''); }}>
-        <option value="">Choose a set or enter your own</option>
-        {sets.map((option) => <option key={option.key} value={option.key}>{option.label}</option>)}
-      </select>
-    </div>}
-    {variants.length > 0 && (!exact || changing) && <div style={{ gridColumn: '1 / -1', minWidth: 0 }}>
-      <label htmlFor={`${id}-variant`}>Variant options</label>
-      <select id={`${id}-variant`} value={selectedVariant?.key || ''} onChange={(event) => { const option = variants.find((entry) => entry.key === event.target.value); if (option) selectVariant(option); else editVariant(''); }}>
-        <option value="">Choose a variant or enter your own</option>
-        {variants.map((option) => <option key={option.key} value={option.key}>{option.label}</option>)}
-      </select>
-      <div role="region" aria-label="Variant artwork" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 105px), 1fr))', gap: '.5rem', marginTop: '.5rem' }}>
-        {variants.flatMap((option) => option.printings.map((printing) => <div key={printing.id} style={{ display: 'grid', gap: '.25rem' }}><button type="button" className="secondary" aria-label={`Select variant ${option.label}${manualSetValue(printing) ? ` (${manualSetValue(printing)})` : ''}${option.printings.length > 1 && printing.sourceCardId ? ` ${printing.sourceCardId}` : ''}`} aria-pressed={chosenPrinting === printing.id || (!chosenPrinting && chosenVariant === option.key && option.printings.length === 1)} style={{ padding: '.4rem', whiteSpace: 'normal', alignItems: 'start' }} onClick={() => { if (effectiveSet && !set) onSetChange(effectiveSet.value); selectVariant(option, printing); }}>
-          <Thumbnail printing={printing} label={option.label} />
-        </button><OfficialArtworkLink printing={printing} /></div>))}
-      </div>
-    </div>}
   </>;
 }

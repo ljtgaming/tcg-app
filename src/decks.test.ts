@@ -4,7 +4,7 @@ import { readCatalog, readInventory, saveCatalog, saveInventory } from './storag
 import type { Printing } from './model';
 import {
   applyDeckImport, createDeck, deckOwnership, deleteDeck, importDecks, parseDeckExport, previewDeckImport,
-  readDecks, saveDeck, serializeDeckExport, validateDecks,
+  readDecks, saveDeck, searchDeckCatalog, serializeDeckExport, validateDecks,
 } from './decks';
 
 const catalog = parseCatalog('cardId,name,setId,set,variant\nOP01-001,Zoro,OP01,Romance Dawn,Standard\nOP01-001,Zoro,OP01,Romance Dawn,Foil\nOP01-001,Zoro,OP02,Other Set,Standard', 'cards.csv');
@@ -17,6 +17,14 @@ beforeEach(async () => {
 });
 
 describe('decks and versioned import/export', () => {
+  it('only searches catalog printings for a nonblank deck query', () => {
+    expect(searchDeckCatalog(catalog, '')).toEqual([]);
+    expect(searchDeckCatalog(catalog, '   ')).toEqual([]);
+    expect(searchDeckCatalog(undefined, 'Zoro')).toEqual([]);
+    expect(searchDeckCatalog(catalog, ' OP01 ')).toEqual(catalog.printings);
+    expect(searchDeckCatalog(catalog, 'missing')).toEqual([]);
+  });
+
   it('persists named decks across reads and leaves inventory and catalog isolated', async () => {
     const inventory = [{ id: 'inventory:one', printing: standard, quantity: 3 }];
     await saveCatalog(catalog); await saveInventory(inventory);

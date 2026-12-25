@@ -110,7 +110,7 @@ export function removeDeckCard(cards: DeckCard[], id: string): DeckCard[] {
 }
 
 export function searchDeckCatalog(catalog: Catalog | undefined, query: string): Printing[] {
-  return searchCatalog(catalog, query);
+  return query.trim() ? searchCatalog(catalog, query) : [];
 }
 
 export function deckPrintingLabel(selected: Printing): string {

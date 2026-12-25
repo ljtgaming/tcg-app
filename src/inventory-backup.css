@@ -1,5 +1,7 @@
 .inventory-backup { min-width: 0; margin-bottom: 1.3rem; }
 .inventory-backup h2, .inventory-backup h3 { margin-bottom: .5rem; }
+.inventory-backup h2 { margin: 0; }
+.inventory-backup h2 .disclosure-toggle { padding-inline: 0; }
 .inventory-backup p { margin: .4rem 0; }
 .inventory-backup-hint { color: var(--muted, #a0aec3); font-size: .85rem; overflow-wrap: anywhere; }
 .inventory-backup time { overflow-wrap: anywhere; }

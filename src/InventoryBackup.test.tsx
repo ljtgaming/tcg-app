@@ -39,6 +39,7 @@ describe('InventoryBackup component', () => {
     fireEvent.change(screen.getByLabelText('Import inventory'), { target: { files: [unreadable] } });
     expect(await screen.findByRole('alert')).toHaveTextContent('Unreadable file');
     expect(onApply).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Inventory backup and restore' })).toHaveAttribute('aria-expanded', 'true');
   });
 
   it('previews conflicts, offers choices, and does not change data on failed validation or save', async () => {
@@ -72,6 +73,7 @@ describe('InventoryBackup component', () => {
     vi.stubGlobal('URL', { createObjectURL: create, revokeObjectURL: () => {} });
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
     const view = render(<InventoryBackup rows={[owned]} onApply={onApply} />);
+    await user.click(screen.getByRole('button', { name: 'Inventory backup and restore' }));
     await user.click(screen.getByRole('button', { name: 'Export inventory' }));
     expect(create).toHaveBeenCalledOnce();
     expect(screen.getByRole('status')).toHaveTextContent('download started');
@@ -138,6 +140,7 @@ describe('InventoryBackup component', () => {
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
     const first = render(<InventoryBackup rows={[row()]} onApply={vi.fn()} />);
     expect(screen.getByText('Last export: never')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Inventory backup and restore' }));
     await user.click(screen.getByRole('button', { name: 'Export inventory' }));
     expect(create).toHaveBeenCalledOnce();
     expect(click).toHaveBeenCalledOnce();
@@ -155,6 +158,7 @@ describe('InventoryBackup component', () => {
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('Read blocked'); });
     const view = render(<InventoryBackup rows={[]} onApply={vi.fn()} disabled />);
     expect(screen.getByRole('alert')).toHaveTextContent('Read blocked');
+    expect(screen.getByRole('button', { name: 'Inventory backup and restore' })).toHaveAttribute('aria-expanded', 'true');
     expect(screen.getByRole('button', { name: 'Export inventory' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Import inventory' })).toBeDisabled();
     expect(screen.getByLabelText('Import inventory')).toBeDisabled();

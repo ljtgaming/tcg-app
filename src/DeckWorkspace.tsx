@@ -4,6 +4,9 @@ import type { Catalog, InventoryRow, Printing } from './model';
 import { positiveQuantity } from './model';
 import ScanCards from './ScanCards';
 import { QuantityField } from './ui-primitives';
+import SearchField from './SearchField';
+import ResultsSection from './ResultsSection';
+import CardTile from './CardTile';
 import type { CameraReviewItem } from './camera-review-types';
 import {
   addDeckCard, createDeck, deckError, deckOwnership, deckPrintingLabel, deleteDeck, downloadDeckExport,
@@ -248,11 +251,13 @@ export default function Decks({ catalog, inventory = [] }: DecksProps) {
 
     <section className="decks-panel" aria-labelledby="decks-search-heading">
       <h3 id="decks-search-heading">Add catalog cards</h3>
-      <label htmlFor="decks-search">Search catalog for a deck</label><input ref={searchRef} id="decks-search" type="search" placeholder="Name or card ID" value={query} onChange={(event) => { setQuery(event.target.value); setLimit(24); }} />
-      {!catalog?.printings.length ? <p className="decks-empty">No catalog cards available. Saved deck cards remain editable if the catalog changes.</p> : !matches.length ? <p className="decks-empty">No matching catalog cards. Try another name or card ID.</p> : <><p>{matches.length} matching printings</p><ul className="decks-list decks-results">{shown.map((selected) => {
+      <SearchField id="decks-search" inputRef={searchRef} label="Search catalog for a deck" value={query} onChange={(value) => { setQuery(value); setLimit(24); }} />
+      <ResultsSection label="Deck search results" count={matches.length > 0 ? `${matches.length} matching printings` : undefined} empty={!catalog?.printings.length ? { description: 'No catalog cards available. Saved deck cards remain editable if the catalog changes.', inline: true } : !query.trim() ? { description: 'Search by card name or ID, or scan a card to see exact printings.', inline: true } : !matches.length ? { description: 'No matching catalog cards. Try another name or card ID.', inline: true } : undefined} more={matches.length > limit ? { label: 'Show more cards', onClick: () => setLimit(limit + 24) } : undefined}>
+      {matches.length > 0 && <ul className="decks-list decks-results">{shown.map((selected) => {
         const added = draft.cards.some((card) => card.printing.id === selected.id && card.printing.gameId === selected.gameId && card.printing.origin === selected.origin);
-        return <li key={selected.id}><div><strong>{selected.name}</strong><span>{selected.cardId || 'Card ID unknown'} · {deckPrintingLabel(selected)}</span>{ownership(selected)}</div><button type="button" className="secondary" disabled={added} aria-label={`${added ? 'Selected' : 'Add'} ${selected.name} (${selected.cardId || 'card ID unknown'}, ${deckPrintingLabel(selected)})`} onClick={() => add(selected)}>{added ? 'Selected' : 'Add'}</button></li>;
-      })}</ul>{matches.length > limit && <button type="button" className="secondary" onClick={() => setLimit(limit + 24)}>Show more cards</button>}</>}
+        return <li key={selected.id}><CardTile printing={selected} compact showSetWithVariant extra={ownership(selected)} actions={<button type="button" className="secondary" disabled={added} aria-label={`${added ? 'Selected' : 'Add'} ${selected.name} (${selected.cardId || 'card ID unknown'}, ${deckPrintingLabel(selected)})`} onClick={() => add(selected)}>{added ? 'Selected' : 'Add'}</button>} /></li>;
+      })}</ul>}
+      </ResultsSection>
     </section>
 
     <section className="decks-panel" aria-labelledby="decks-portability-heading">

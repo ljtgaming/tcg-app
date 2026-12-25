@@ -1,5 +1,56 @@
 import { expect, test } from '@playwright/test';
 
+for (const width of [375, 1100]) {
+  test(`single-card selling scan groups variants and explicitly adds the chosen printing at ${width}px`, async ({ page }) => {
+    test.setTimeout(60_000);
+    await page.setViewportSize({ width, height: 760 });
+    await page.route('**/catalog/one-piece.csv', (route) => route.fulfill({ status: 404 }));
+    await page.route('https://asia-en.onepiece-cardgame.com/**', (route) => route.abort());
+    await page.goto('/');
+    await page.getByLabel('Import catalog CSV').setInputFiles({ name: 'variants.csv', mimeType: 'text/csv', buffer: Buffer.from('cardId,name,set,variant\nOP01-003,Monkey.D.Luffy,Romance Dawn,Foil\nOP01-003,Monkey.D.Luffy,Romance Dawn,Standard\nOP01-003,Monkey.D.Luffy,Paramount War,Standard') });
+    const image = await page.evaluate(() => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 900; canvas.height = 450;
+      const context = canvas.getContext('2d');
+      if (!context) throw new Error('Canvas unavailable');
+      context.fillStyle = 'white'; context.fillRect(0, 0, 900, 450);
+      context.fillStyle = 'black'; context.font = 'bold 80px monospace';
+      context.fillText('OP01-003', 90, 170);
+      context.fillText('MONKEY D LUFFY', 65, 290);
+      return canvas.toDataURL('image/png').split(',')[1];
+    });
+    await page.getByRole('button', { name: 'Selling posts' }).click();
+    const editor = page.getByRole('region', { name: 'Selling posts' });
+    await editor.getByLabel('Post title (optional)').fill('Keep my draft');
+    await editor.getByRole('button', { name: 'Scan cards' }).click();
+    await editor.getByLabel('Upload an image').setInputFiles({ name: 'card.png', mimeType: 'image/png', buffer: Buffer.from(image, 'base64') });
+    const base = editor.getByRole('button', { name: 'Select Monkey.D.Luffy (OP01-003)' });
+    await expect(base).toBeVisible({ timeout: 45_000 });
+    await expect(editor.getByText('Matched card ID · 3 catalog printings')).toBeVisible();
+    await expect(editor.getByRole('button', { name: /Select Monkey.D.Luffy.*Foil/ })).toHaveCount(0);
+    await expect(base).toHaveAttribute('aria-expanded', 'false');
+    await base.click();
+    const choice = editor.getByRole('region', { name: 'Choose printing for Monkey.D.Luffy' });
+    await expect(base).toHaveAttribute('aria-expanded', 'true');
+    await expect(base.locator('..')).toContainText('Choose printing for Monkey.D.Luffy');
+    await expect(choice.getByRole('heading')).toBeFocused();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(editor.getByRole('button', { name: 'Remove Monkey.D.Luffy' })).toHaveCount(0);
+    await expect(choice.getByRole('button', { name: 'Add to post draft' })).toBeDisabled();
+    await choice.getByRole('combobox', { name: 'Set' }).selectOption({ label: 'Romance Dawn' });
+    await choice.getByRole('button', { name: /Select variant Foil/ }).click();
+    await choice.getByRole('button', { name: 'Add to post draft' }).click();
+    await expect(base).toBeFocused();
+    await expect(base).toHaveAttribute('aria-expanded', 'false');
+    await expect(choice).toHaveCount(0);
+    await expect(editor.getByRole('button', { name: 'Remove Monkey.D.Luffy' })).toBeVisible();
+    await expect(editor.getByText('Variant: Foil')).toBeVisible();
+    await expect(editor.getByLabel('Post title (optional)')).toHaveValue('Keep my draft');
+    await expect(page.getByRole('button', { name: 'My Inventory (0)' })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  });
+}
+
 test('selling picker and scanner actions fit narrow and desktop layouts', async ({ page }) => {
   await page.route('**/catalog/one-piece.csv', (route) => route.fulfill({ status: 404 }));
   await page.route('https://asia-en.onepiece-cardgame.com/**', (route) => route.abort());
@@ -14,7 +65,11 @@ test('selling picker and scanner actions fit narrow and desktop layouts', async 
     await expect(choice).toBeVisible();
     await choice.click();
     await expect(editor.getByRole('button', { name: /Selected.*Monkey.D.Luffy.*p1/ })).toBeDisabled();
-    await editor.getByRole('button', { name: 'Scan cards' }).click();
+    const scan = editor.getByRole('button', { name: 'Scan cards' });
+    await expect(scan.locator('.scan-disclosure-indicator')).toHaveText('+');
+    await expect(scan.locator('svg')).toBeVisible();
+    await scan.click();
+    await expect(scan.locator('.scan-disclosure-indicator')).toHaveText('−');
     await expect(editor.getByRole('button', { name: 'One card' })).toHaveAttribute('aria-pressed', 'true');
     if (width === 320) await expect(editor.getByRole('button', { name: 'Take a photo' })).toBeVisible();
     else await expect(editor.getByRole('button', { name: 'Take a photo' })).toHaveCount(0);
@@ -23,8 +78,9 @@ test('selling picker and scanner actions fit narrow and desktop layouts', async 
     await editor.getByRole('button', { name: 'Multiple cards' }).click();
     await expect(editor.getByRole('heading', { name: 'Review cards from a photo' })).toBeVisible();
     await expect(editor.getByRole('button', { name: 'Add card manually' })).toHaveCount(0);
-    await editor.getByRole('button', { name: 'Scan cards' }).click();
-    await expect(editor.getByRole('button', { name: 'Scan cards' })).toBeFocused();
+    await scan.click();
+    await expect(scan.locator('.scan-disclosure-indicator')).toHaveText('+');
+    await expect(scan).toBeFocused();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     if (width === 320) await editor.getByRole('button', { name: /Remove Monkey.D.Luffy/ }).click();
   }

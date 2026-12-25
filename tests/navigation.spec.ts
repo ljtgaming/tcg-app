@@ -29,7 +29,7 @@ test('desktop navigation keeps icons and labels with a non-color active indicato
   await expect(page.getByRole('heading', { name: 'My inventory.' })).toBeVisible();
 });
 
-test('narrow navigation keeps icons, accessible names and only the active label without overlap', async ({ page }) => {
+test('narrow navigation keeps only icons, accessible names and an active indicator without overlap', async ({ page }) => {
   for (const width of [320, 375, 480]) {
     await page.setViewportSize({ width, height: 800 });
     const nav = page.getByRole('navigation', { name: 'Main navigation' });
@@ -40,8 +40,8 @@ test('narrow navigation keeps icons, accessible names and only the active label 
       for (const label of ['Catalog', 'My Inventory (0)', 'Selling posts', 'Decks']) {
         const destination = nav.getByRole('button', { name: label, exact: true });
         await expect(destination.locator('svg')).toBeVisible();
-        if (label === name) await expect(destination.locator('.navigation-text')).toBeVisible();
-        else await expect(destination.locator('.navigation-text')).toBeHidden();
+        await expect(destination.locator('.navigation-text')).toBeHidden();
+        await expect(destination).toHaveAttribute('title', label);
         const size = await destination.boundingBox();
         expect(size?.width).toBeGreaterThanOrEqual(44);
         expect(size?.height).toBeGreaterThanOrEqual(44);

@@ -3,8 +3,11 @@ import type { FormEvent } from 'react';
 import type { Catalog, Printing } from './model';
 import { positiveQuantity } from './model';
 import CardPicker from './CardPicker';
+import ResultsSection from './ResultsSection';
 import ScanCards from './ScanCards';
 import SellingPostCardEditor from './SellingPostCardEditor';
+import SellingScanPrinting from './SellingScanPrinting';
+import { manualCardPrintings } from './manual-card-lookup';
 import type { CameraReviewItem } from './camera-review-types';
 import {
   copySellingPost, createSellingPostRecord, defaultSellingPostTemplate, defaultSellingPostTemplateId,
@@ -26,6 +29,7 @@ export default function SellingPosts({ catalog, queuedPrintings, onQueued, onDet
   const [draft, setDraft] = useState<SellingPostDraft>(emptySellingPost);
   const [query, setQuery] = useState('');
   const [scanner, setScanner] = useState(false);
+  const [scanPrinting, setScanPrinting] = useState<{ printing: Printing; printings: Printing[] }>();
   const [template, setTemplate] = useState(defaultSellingPostTemplate);
   const [savedTemplate, setSavedTemplate] = useState(defaultSellingPostTemplate);
   const [templates, setTemplates] = useState<SellingPostTemplate[]>([]);
@@ -59,10 +63,11 @@ export default function SellingPosts({ catalog, queuedPrintings, onQueued, onDet
   const previousEditing = useRef<string | undefined>(undefined);
   const focusAfterEditor = useRef<HTMLElement | null>(null);
   const queuedSeen = useRef(new Set<string>());
+  const scanTrigger = useRef<HTMLButtonElement | null>(null);
 
   if (previousActive !== active) {
     setPreviousActive(active);
-    if (!active) { setScanner(false); setEditingId(undefined); }
+    if (!active) { setScanner(false); setEditingId(undefined); setScanPrinting(undefined); }
   }
 
   useEffect(() => { if (!active) onModalChange?.(false); }, [active, onModalChange]);
@@ -130,6 +135,7 @@ export default function SellingPosts({ catalog, queuedPrintings, onQueued, onDet
   }, [queuedPrintings, onQueued, draft, changeDraft]);
 
   function addReviewed(items: CameraReviewItem[]) {
+    setScanPrinting(undefined);
     let next = draft;
     for (const { printing, quantity, price } of items) {
       if (!positiveQuantity(quantity)) { setError('Quantity must be a positive whole number for every scanned card.'); return; }
@@ -150,8 +156,20 @@ export default function SellingPosts({ catalog, queuedPrintings, onQueued, onDet
   }
 
   function changePrinting(card: SellingPostCard) {
-    setChangingId(card.printingId); setQuery(card.cardId || card.name); setScanner(false); setError('');
+    setChangingId(card.printingId); setQuery(card.cardId || card.name); setScanner(false); setScanPrinting(undefined); setError('');
     searchRef.current?.querySelector('input')?.focus();
+  }
+
+  function closeScanPrinting(restore = true) {
+    setScanPrinting(undefined);
+    if (restore) scanTrigger.current?.focus({ preventScroll: true });
+  }
+
+  function selectScannedBase(printing: Printing, _text?: string, trigger?: HTMLButtonElement, matches?: Printing[]) {
+    if (scanPrinting?.printing.id === printing.id) { closeScanPrinting(); return; }
+    const found = printing.cardId ? manualCardPrintings(catalog, { name: printing.name, cardId: printing.cardId }) : [];
+    scanTrigger.current = trigger || null;
+    setScanPrinting({ printing, printings: found.length ? found : matches || [printing] });
   }
 
   function openEditor(card: SellingPostCard, trigger: HTMLButtonElement) {
@@ -290,7 +308,7 @@ export default function SellingPosts({ catalog, queuedPrintings, onQueued, onDet
   function reset() {
     setDraft(emptySellingPost()); setOutput(''); setGenerated(false); setManualOutput(false);
     selectEditor(savedSelection, templates, false); setViewed(undefined); setError(''); setMessage('');
-    setRemovingAll(false); setChangingId(undefined); setQuery(''); setScanner(false); closeEditor(false);
+    setRemovingAll(false); setChangingId(undefined); setQuery(''); setScanner(false); setScanPrinting(undefined); closeEditor(false);
   }
 
   function submit(event: FormEvent) { event.preventDefault(); generate(); }
@@ -318,11 +336,11 @@ export default function SellingPosts({ catalog, queuedPrintings, onQueued, onDet
     <div className="selling-posts-layout">
       <section ref={searchRef} className="selling-posts-panel" aria-labelledby="selling-search-heading">
         <h3 id="selling-search-heading">1. Select catalog cards</h3>
-        <div className="selling-posts-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-4-4" /></svg><CardPicker catalog={catalog} query={query} onQueryChange={setQuery} onSelect={add} searchLabel="Search catalog for a post" placeholder="Try Luffy or OP01-001" showResults={false} /></div>
-        <div className="selling-posts-actions selling-posts-scanning"><ScanCards catalog={catalog} open={active && scanner} onOpenChange={(open) => { setScanner(open); if (open) setChangingId(undefined); }} id="selling-posts-scanner" destination="post" showPrice onSingleSelect={add} onReviewConfirm={addReviewed} /></div>
+        <div className="selling-posts-search"><CardPicker catalog={catalog} query={query} onQueryChange={setQuery} onSelect={add} searchLabel="Search catalog for a post" placeholder="Try Luffy or OP01-001" showResults={false} /></div>
+        <div className="selling-posts-actions selling-posts-scanning"><ScanCards catalog={catalog} open={active && scanner} onOpenChange={(open) => { setScanner(open); if (open) setChangingId(undefined); if (!open) setScanPrinting(undefined); }} id="selling-posts-scanner" destination="post" disclosure groupMatches showPrice onSingleSelect={selectScannedBase} onSingleReset={() => setScanPrinting(undefined)} onReviewConfirm={addReviewed} expandedMatchId={scanPrinting?.printing.id} renderGroupedMatch={() => scanPrinting && <SellingScanPrinting key={scanPrinting.printing.id} printing={scanPrinting.printing} printings={scanPrinting.printings} selectedIds={draft.cards.map((card) => card.printingId)} onAdd={(printing) => { add(printing); closeScanPrinting(); }} onClose={() => closeScanPrinting()} onManual={() => { closeScanPrinting(false); searchRef.current?.querySelector('input')?.focus(); }} />} /></div>
         {changing && <div className="selling-posts-changing"><p>Changing printing for <strong>{changing.name || 'this card'}</strong>. Select a search result to replace it; quantity and price are kept.</p><button type="button" className="secondary" onClick={() => setChangingId(undefined)}>Cancel printing change</button></div>}
         {active && scanner && <p className="selling-posts-scanner">Only confirmed printings are added to this post draft. Scanning never changes inventory or publishes a post.</p>}
-        {query.trim() ? <CardPicker catalog={catalog} query={query} onQueryChange={setQuery} onSelect={add} onDetails={onDetails} selectedIds={draft.cards.filter((card) => card.printingId !== changingId).map((card) => card.printingId)} showSearch={false} /> : <p className="selling-posts-empty">{catalog?.printings.length ? 'Search by card name or ID, or scan a card to see exact printings.' : 'No catalog cards available. Load or import a catalog to select cards; selected cards stay editable if the catalog changes.'}</p>}
+        {query.trim() ? <CardPicker catalog={catalog} query={query} onQueryChange={setQuery} onSelect={add} onDetails={onDetails} selectedIds={draft.cards.filter((card) => card.printingId !== changingId).map((card) => card.printingId)} showSearch={false} /> : <ResultsSection label="Catalog search results" empty={{ description: catalog?.printings.length ? 'Search by card name or ID, or scan a card to see exact printings.' : 'No catalog cards available. Load or import a catalog to select cards; selected cards stay editable if the catalog changes.', inline: true }} />}
       </section>
 
       <form className="selling-posts-panel" onSubmit={submit} aria-labelledby="selling-editor-heading">

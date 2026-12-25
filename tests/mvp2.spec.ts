@@ -96,6 +96,11 @@ test('on-device OCR recognizes a generated card ID without external requests', a
   await page.getByLabel('Upload an image', { exact: true }).setInputFiles({ name: 'generated-card.png', mimeType: 'image/png', buffer: Buffer.from(image, 'base64') });
   await expect(page.getByRole('button', { name: /Select Roronoa Zoro/ })).toBeVisible({ timeout: 45_000 });
   await page.getByRole('button', { name: /Select Roronoa Zoro/ }).click();
+  const manual = page.getByRole('dialog', { name: 'Manual entry' });
+  await expect(manual).toBeVisible();
+  await expect(manual.getByLabel('Card name')).toHaveValue('Roronoa Zoro');
+  await expect(manual.getByLabel('Card ID (if known)')).toHaveValue('OP01-001');
+  await manual.getByRole('button', { name: 'Continue to quantity' }).click();
   await expect(page.getByRole('dialog', { name: 'Add Roronoa Zoro' })).toBeVisible();
   await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
   await expect(page.getByRole('button', { name: 'My Inventory (0)' })).toBeVisible();

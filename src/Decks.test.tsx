@@ -31,6 +31,48 @@ beforeEach(async () => {
 }, 15000);
 
 describe('Decks', () => {
+  it('waits for a nonblank search and preserves the draft when clearing or finding no matches', async () => {
+    const user = userEvent.setup();
+    render(<Decks catalog={catalog} inventory={inventory} />);
+    const search = screen.getByRole('searchbox', { name: 'Search catalog for a deck' });
+    const results = screen.getByRole('region', { name: 'Add catalog cards' });
+    expect(within(results).getByText('Search by card name or ID, or scan a card to see exact printings.')).toBeInTheDocument();
+    expect(within(results).queryByRole('button', { name: /^Add / })).not.toBeInTheDocument();
+    expect(within(results).queryByText(/matching printings/)).not.toBeInTheDocument();
+    await user.type(search, '   ');
+    expect(within(results).getByText('Search by card name or ID, or scan a card to see exact printings.')).toBeInTheDocument();
+    expect(within(results).queryByRole('button', { name: /^Add / })).not.toBeInTheDocument();
+    await user.clear(search);
+    await user.type(search, 'OP01');
+    expect(within(results).getByText('2 matching printings')).toBeInTheDocument();
+    await user.click(within(results).getByRole('button', { name: /Add Zoro.*Standard/ }));
+    expect(screen.getByLabelText(/Quantity for Zoro.*Standard/)).toHaveValue(1);
+    await user.clear(search);
+    await user.type(search, 'no-such-card');
+    expect(within(results).getByText('No matching catalog cards. Try another name or card ID.')).toBeInTheDocument();
+    expect(within(results).queryByRole('button', { name: /^Add / })).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/Quantity for Zoro.*Standard/)).toHaveValue(1);
+    await user.clear(search);
+    expect(within(results).getByText('Search by card name or ID, or scan a card to see exact printings.')).toBeInTheDocument();
+    expect(screen.getByLabelText(/Quantity for Zoro.*Standard/)).toHaveValue(1);
+    await user.type(search, 'Nami');
+    expect(within(results).getByRole('button', { name: /Add Nami/ })).toBeInTheDocument();
+    expect(await readInventory()).toEqual(inventory);
+    expect(await readCatalog()).toEqual(catalog);
+  });
+
+  it('keeps missing catalog guidance distinct from an empty search', async () => {
+    const user = userEvent.setup();
+    render(<Decks />);
+    const search = screen.getByRole('searchbox', { name: 'Search catalog for a deck' });
+    const results = screen.getByRole('region', { name: 'Add catalog cards' });
+    const guidance = 'No catalog cards available. Saved deck cards remain editable if the catalog changes.';
+    expect(within(results).getByText(guidance)).toBeInTheDocument();
+    await user.type(search, 'Zoro');
+    expect(within(results).getByText(guidance)).toBeInTheDocument();
+    expect(within(results).queryByText(/No matching catalog cards/)).not.toBeInTheDocument();
+  });
+
   it('creates, edits, removes cards and persists across remount without modifying inventory or catalog', async () => {
     const user = userEvent.setup();
     const mounted = render(<Decks catalog={catalog} inventory={inventory} />);
@@ -69,6 +111,7 @@ describe('Decks', () => {
     render(<Decks catalog={catalog} inventory={inventory} />);
     await screen.findByText(/No saved decks yet/);
     await user.type(screen.getByLabelText('Deck name'), 'Delete me');
+    await user.type(screen.getByRole('searchbox', { name: 'Search catalog for a deck' }), 'OP01');
     await user.click(screen.getByRole('button', { name: /Add Zoro.*Standard/ }));
     const quantity = screen.getByLabelText(/Quantity for Zoro/);
     for (const value of ['0', '-1', '1.5', '']) {
@@ -185,6 +228,7 @@ describe('Decks', () => {
     render(<Decks catalog={catalog} inventory={inventory} />);
     await screen.findByText(/No saved decks yet/);
     await user.type(screen.getByLabelText('Deck name'), 'Scanned');
+    await user.type(screen.getByRole('searchbox', { name: 'Search catalog for a deck' }), 'OP01');
     await user.click(screen.getByRole('button', { name: /Add Zoro.*Standard/ }));
     await user.click(screen.getByRole('button', { name: 'Scan cards' }));
     await user.click(screen.getByRole('button', { name: 'Multiple cards' }));
@@ -217,6 +261,7 @@ describe('Decks', () => {
     const recognize = vi.spyOn(camera, 'recognizeCameraImage').mockResolvedValueOnce('OP01-001');
     render(<Decks catalog={catalog} inventory={inventory} />);
     await screen.findByText(/No saved decks yet/);
+    await user.type(screen.getByRole('searchbox', { name: 'Search catalog for a deck' }), 'OP01');
     await user.click(screen.getByRole('button', { name: /Add Zoro.*Standard/ }));
     await user.click(screen.getByRole('button', { name: 'Scan cards' }));
     fireEvent.change(screen.getByLabelText('Upload an image'), { target: { files: [new File(['photo'], 'card.png', { type: 'image/png' })] } });

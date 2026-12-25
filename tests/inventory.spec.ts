@@ -33,7 +33,7 @@ for (const viewport of [{ width: 375, height: 600 }, { width: 1280, height: 800 
     await dialog.getByLabel('Quantity').fill('4');
     await dialog.getByLabel('Language').selectOption('JP');
     await dialog.getByLabel('Condition').fill('Near Mint');
-    await dialog.getByLabel('Finish / variant').fill('Foil');
+    await dialog.getByRole('combobox', { name: 'Finish / treatment' }).selectOption('Foil');
     await dialog.getByLabel('Storage location').fill('Box');
     await dialog.getByLabel('Notes').fill('Keep safe');
     await dialog.getByRole('button', { name: 'Save changes' }).click();
@@ -43,7 +43,7 @@ for (const viewport of [{ width: 375, height: 600 }, { width: 1280, height: 800 
     await expect(page.getByText('Qty: 4')).toBeVisible();
     await page.reload();
     await page.getByRole('button', { name: 'My Inventory (4)' }).click();
-    await expect(page.getByText('Language: Japanese · Condition: Near Mint · Finish: Foil · Location: Box · Notes: Keep safe')).toBeVisible();
+    await expect(page.getByText('Language: Japanese · Condition: Near Mint · Finish / treatment: Foil · Location: Box · Notes: Keep safe')).toBeVisible();
     const detail = page.getByRole('button', { name: 'View details for Editable card (card ID unknown, Unknown printing)' });
     await detail.click();
     const details = page.getByRole('dialog', { name: 'Editable card' });
@@ -148,7 +148,7 @@ test('the real public catalog expands printings and refresh preserves saved owne
   await expect(cards.nth(0)).toContainText('-ONE PIECE CARD THE BEST vol.2- [PRB-02]');
   await expect(cards.nth(0)).toContainText('2 printings');
   await expect(cards.nth(1)).toContainText('-Memorial Collection- [EB-01]');
-  await cards.nth(1).getByRole('button', { name: 'Add Just Shut Up and Come with Us!!!! Standard / unspecified variant to inventory' }).click();
+  await cards.nth(1).getByRole('button', { name: 'Add Just Shut Up and Come with Us!!!! Standard to inventory' }).click();
   await page.getByRole('radio', { name: 'Confirm this exact printing' }).check();
   await page.getByRole('button', { name: 'Save to inventory' }).click();
   await expect(page.getByRole('button', { name: 'My Inventory (1)' })).toBeVisible();

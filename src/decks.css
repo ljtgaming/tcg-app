@@ -30,6 +30,8 @@
 .decks-scan-controls .scan-cards:has(.scan-cards-content:not([hidden])) { flex: 1 1 100%; }
 .decks-scan-controls .camera-entry { padding: .75rem; }
 .decks-results li button { flex: none; }
+.decks-results li > .card-compact { flex: 1; }
+.decks-results li .card-compact p { margin: 0; }
 .decks-empty { padding: .65rem; border: 1px dashed var(--border, #2a3b52); border-radius: .4rem; }
 .decks-confirm, .decks-preview { padding: .75rem; margin-top: .75rem; border: 1px solid var(--border, #2a3b52); border-radius: .4rem; }
 .decks-conflict label { display: flex; gap: .4rem; align-items: center; }

@@ -2,7 +2,7 @@ import { useId, useState } from 'react';
 import { normalizeImage } from './catalog';
 import { artworkReferences } from './catalog-groups';
 import { cardImage, cardImageConfig } from './images';
-import { displaySet, imageFrom, optional, positiveQuantity, printingLabel } from './model';
+import { displaySet, imageFrom, optional, positiveQuantity, printingLabel, printingVariantLabel } from './model';
 import type { Printing } from './model';
 import './ui-primitives.css';
 
@@ -72,7 +72,7 @@ export type PrintingSummaryProps = {
 };
 
 export function PrintingSummary({ printing, showName = true, showId = true, showSet = true, showVariant = true, className }: PrintingSummaryProps) {
-  const variant = optional(printing.variantLabel) || (optional(printing.sourceVariantId) ? `Variant ${printing.sourceVariantId}` : undefined);
+  const variant = printingVariantLabel(printing);
   const normalizedPrinting = { ...printing, variantLabel: optional(printing.variantLabel), sourceVariantId: optional(printing.sourceVariantId) };
   return <div className={['printing-summary', 'ui-printing-summary', className].filter(Boolean).join(' ')}>
     {showName && <strong className="printing-summary-name">{optional(printing.name) || 'Card name unknown'}</strong>}

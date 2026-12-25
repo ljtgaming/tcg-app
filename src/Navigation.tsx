@@ -29,7 +29,7 @@ export default function Navigation({ view, onChange, total }: NavigationProps) {
     {destinations.map(({ view: destination, label }) => {
       const active = view === destination;
       const name = destination === 'inventory' ? `${label} (${total})` : label;
-      return <button key={destination} type="button" className={`navigation-button${active ? ' nav-active' : ''}`} aria-label={name} aria-current={active ? 'page' : undefined} onClick={() => onChange(destination)}>
+      return <button key={destination} type="button" className={`navigation-button${active ? ' nav-active' : ''}`} aria-label={name} title={name} aria-current={active ? 'page' : undefined} onClick={() => onChange(destination)}>
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{icons[destination]}</svg>
         <span className="navigation-text" aria-hidden="true">{name}</span>
       </button>;
