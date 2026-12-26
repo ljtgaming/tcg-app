@@ -54,6 +54,10 @@ export function unambiguousManualCard(matches: ManualCardMatch[], field: 'name' 
   return values.size === 1 ? match : undefined;
 }
 
+export function manualCardIdExists(catalog: Catalog | undefined, cardId: string): boolean {
+  return Boolean(text(cardId)) && Boolean(catalog?.printings.some((printing) => printing.origin === 'catalog' && ids(printing).some((id) => normalized(id) === normalized(cardId))));
+}
+
 export function manualCardPrintings(catalog: Catalog | undefined, fields: Pick<ManualCardFields, 'name' | 'cardId'>): Printing[] {
   const list = (catalog?.printings || []).filter((printing) => printing.origin === 'catalog');
   if (text(fields.cardId)) {
@@ -117,7 +121,7 @@ export function manualOptionFor(options: ManualCardOption[], value: string): Man
   return labels.length === 1 ? labels[0] : undefined;
 }
 
-export function manualExactPrinting(printings: Printing[], fields: Pick<ManualCardFields, 'set' | 'variant'>): Printing | undefined {
+function listedPrinting(printings: Printing[], fields: Pick<ManualCardFields, 'set' | 'variant'>): Printing | undefined {
   const sets = manualSetOptions(printings);
   const set = manualOptionFor(sets, fields.set);
   const pool = set ? set.printings : !text(fields.set) && sets.length === 1 ? sets[0].printings : [];
@@ -127,8 +131,16 @@ export function manualExactPrinting(printings: Printing[], fields: Pick<ManualCa
   if (text(fields.variant) && !variant) return undefined;
   if (text(fields.set) && !set) return undefined;
   if (candidates.length !== 1) return undefined;
-  const printing = candidates[0];
-  return printing.known ? printing : undefined;
+  return candidates[0];
+}
+
+export function manualExactPrinting(printings: Printing[], fields: Pick<ManualCardFields, 'set' | 'variant'>): Printing | undefined {
+  const printing = listedPrinting(printings, fields);
+  return printing?.known ? printing : undefined;
+}
+
+export function manualListedPrinting(printings: Printing[], fields: Pick<ManualCardFields, 'set' | 'variant'>): Printing | undefined {
+  return listedPrinting(printings, fields);
 }
 
 export function manualArtwork(printing: Printing): string | undefined {

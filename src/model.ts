@@ -36,13 +36,12 @@ export type InventoryRow = {
   printing: Printing;
   quantity: number;
   language?: string;
-  condition?: string;
   finish?: string;
   location?: string;
   notes?: string;
 };
 
-export type TrackedDetails = Pick<InventoryRow, 'language' | 'condition' | 'finish' | 'location' | 'notes'>;
+export type TrackedDetails = Pick<InventoryRow, 'language' | 'finish' | 'location' | 'notes'>;
 
 export type Catalog = {
   printings: Printing[];
@@ -133,8 +132,14 @@ export function positiveQuantity(value: string | number): number | undefined {
 }
 
 export function matchingDetails(left: TrackedDetails, right: TrackedDetails): boolean {
-  return (['language', 'condition', 'finish', 'location', 'notes'] as const)
+  return (['language', 'finish', 'location', 'notes'] as const)
     .every((key) => (left[key] || '') === (right[key] || ''));
+}
+
+export function withoutLegacyCondition<T extends object>(row: T): T {
+  const cleaned = { ...row };
+  if ('condition' in cleaned) delete cleaned.condition;
+  return cleaned;
 }
 
 export function samePrinting(left: Printing, right: Printing): boolean {
@@ -154,15 +159,15 @@ export function addToInventory(rows: InventoryRow[], printing: Printing, quantit
     return rows.map((row) => row.id === existingId ? { ...row, quantity: sum } : row);
   }
   if (matches.length && !separate) throw new Error('Choose whether to increase the existing row or create a separate row.');
-  return [...rows, { id: newId('inventory'), printing, quantity, ...details }];
+  return [...rows, { id: newId('inventory'), printing, quantity, ...withoutLegacyCondition(details) }];
 }
 
 export function editInventoryRow(rows: InventoryRow[], id: string, quantity: number, details: TrackedDetails): InventoryRow[] {
   if (!positiveQuantity(quantity)) throw new Error('Quantity must be a positive whole number.');
   if (!rows.some((row) => row.id === id)) throw new Error('The selected inventory row no longer exists.');
   return rows.map((row) => row.id === id ? {
-    ...row, quantity,
-    language: optional(details.language), condition: optional(details.condition), finish: optional(details.finish),
+    ...withoutLegacyCondition(row), quantity,
+    language: optional(details.language), finish: optional(details.finish),
     location: optional(details.location), notes: optional(details.notes),
   } : row);
 }

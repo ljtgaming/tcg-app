@@ -64,7 +64,7 @@ describe('camera recognition helpers', () => {
     expect(groups[0].printings).toEqual([zoro, foil, crossSet, base]);
     expect(groups[1].printing).toBe(luffy);
     expect(groups[2].printing).toBe(differentName);
-    expect(cameraBaseMatches([{ printing: foil, match: 'id' }, { printing: zoro, match: 'id' }])[0].printing).toBe(foil);
+    expect(cameraBaseMatches([{ printing: foil, match: 'id' }, { printing: zoro, match: 'id' }])[0].printing).toBe(zoro);
     expect(catalog.printings).toEqual([zoro, foil, luffy]);
   });
 

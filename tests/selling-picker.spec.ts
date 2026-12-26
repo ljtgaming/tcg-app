@@ -221,7 +221,7 @@ for (const width of [320, 375, 1100]) {
     await page.getByRole('searchbox', { name: 'Search by name or card ID' }).fill('OP01-001');
     await page.getByRole('button', { name: 'Add Zoro Foil to inventory' }).click();
     const inventoryEntry = page.getByRole('dialog');
-    await inventoryEntry.getByRole('radio', { name: 'Confirm this exact printing' }).check();
+    await expect(inventoryEntry.getByRole('radio', { name: 'Confirm this exact printing' })).toHaveCount(0);
     await inventoryEntry.getByRole('button', { name: 'Save to inventory' }).click();
     await expect(page.getByRole('button', { name: 'My Inventory (1)' })).toBeVisible();
 

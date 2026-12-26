@@ -242,7 +242,7 @@ export default function Decks({ catalog, inventory = [] }: DecksProps) {
       <h3 id="decks-scan-heading">Scan cards for a deck</h3>
       <p>Use on-device recognition to suggest exact catalog printings. Select a single match or confirm reviewed cards before adding them to this deck draft. Unowned cards are allowed; scanning never changes inventory or catalog.</p>
       <div className="decks-actions decks-scan-controls">
-        <ScanCards catalog={catalog} open={scan} onOpenChange={(open) => { setScan(open); setScanError(''); setScanMessage(''); }} id="decks-scan-content" destination="deck" onSingleSelect={(printing) => addScanned([{ printing, quantity: 1 }])} onReviewConfirm={addScanned} onCancel={cancelScan} renderMatchInfo={(printing) => scanOwnership(printing, 1)} renderPrintingInfo={scanOwnership} />
+        <ScanCards catalog={catalog} open={scan} onOpenChange={(open) => { setScan(open); setScanError(''); setScanMessage(''); }} id="decks-scan-content" destination="deck" disclosure onSingleSelect={(printing) => addScanned([{ printing, quantity: 1 }])} onReviewConfirm={addScanned} onCancel={cancelScan} renderMatchInfo={(printing) => scanOwnership(printing, 1)} renderPrintingInfo={scanOwnership} />
         <button type="button" className="secondary" onClick={manualSearch}>Search catalog manually</button>
       </div>
       {scanError && <p className="error" role="alert">{scanError}</p>}

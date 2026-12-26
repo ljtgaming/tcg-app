@@ -16,7 +16,6 @@ export type InventoryBackupProps = {
 const detailFields = {
   quantity: 'Quantity',
   language: 'Language',
-  condition: 'Condition',
   finish: 'Finish / treatment',
   location: 'Storage location',
   notes: 'Notes',
@@ -43,7 +42,7 @@ function initialExport(): { value?: string; error?: string } {
 }
 
 function rowSummary(row: InventoryRow): string {
-  const fields = [row.printing.cardId, row.printing.setLabel || row.printing.setId, row.printing.variantLabel || row.printing.sourceVariantId, row.language, row.condition, row.finish, row.location, row.notes];
+  const fields = [row.printing.cardId, row.printing.setLabel || row.printing.setId, row.printing.variantLabel || row.printing.sourceVariantId, row.language, row.finish, row.location, row.notes];
   return [`Qty: ${row.quantity}`, ...fields.filter(Boolean)].join(' · ');
 }
 

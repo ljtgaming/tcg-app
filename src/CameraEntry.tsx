@@ -106,7 +106,7 @@ export default function CameraEntry({ catalog, onSelect, onScanManual, onSingleR
   return <section className="camera-entry panel" aria-labelledby={heading}>
     <h2 id={heading}>Camera-assisted entry</h2>
     <p>Capture or upload one card to suggest possible catalog matches. Recognition runs on this device; photos are not uploaded. The scanner focuses on the card ID and can use Japanese names when supplied in the catalog.</p>
-    <p className="camera-entry-hint">Keep the card ID and name visible and in focus. You must confirm an exact printing before adding to {destinationText}.</p>
+    <p className="camera-entry-hint">Keep the card ID and name visible and in focus. {catalogWorkflow ? 'Choose an exact printing before saving to inventory.' : `You must confirm an exact printing before adding to ${destinationText}.`}</p>
     <div className="camera-entry-actions">
       <CameraPhotoActions onFile={select} />
     </div>
@@ -144,7 +144,8 @@ export default function CameraEntry({ catalog, onSelect, onScanManual, onSingleR
           <small>{match === 'id' ? 'Matched card ID' : match === 'japanese' ? 'Matched Japanese card name' : 'Matched card name'}</small>
           {renderMatchInfo?.(printing)}
         </li>)}</ul>
-      </> : <p>No clear catalog match. Try another photo or enter the card manually; nothing was added to {destinationText}.</p>}
+      </> : <p>{catalogWorkflow && catalog?.printings.length ? 'No clear catalog match. Try another photo or search Manual entry for a listed card; nothing was added to inventory.' : `No clear catalog match. Try another photo or enter the card manually; nothing was added to ${destinationText}.`}</p>}
+      {catalogWorkflow && catalog?.printings.length && !result.matches.length && <p className="camera-entry-hint">If the card is missing from the catalog, refresh or import it in Catalog tools.</p>}
       {result.text.trim() && <details className="camera-entry-text"><summary>Recognized text</summary><pre>{result.text}</pre></details>}
     </div>}
     {catalogWorkflow && (error || (result && !result.matches.length)) && <button type="button" className="secondary" onClick={(event) => onScanManual?.(evidence(), event.currentTarget)}>Manual entry from scan</button>}

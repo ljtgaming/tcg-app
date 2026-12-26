@@ -38,7 +38,7 @@ test('catalog groups variants but gallery selects the exact printing', async ({ 
   await expect(dialog.getByText('Variant r1', { exact: true })).toBeVisible();
   await expect(gallery.getByRole('button', { name: /Show artwork 2: r1/ })).toHaveAttribute('aria-pressed', 'true');
   await dialog.getByRole('button', { name: 'Add to inventory' }).click();
-  await page.getByRole('radio', { name: 'Confirm this exact printing' }).check();
+  await expect(page.getByRole('radio', { name: 'Confirm this exact printing' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Save to inventory' }).click();
   await page.getByRole('button', { name: 'My Inventory (1)' }).click();
   await expect(page.getByRole('region', { name: 'Owned cards' }).getByText('Variant r1', { exact: true })).toBeVisible();
@@ -100,8 +100,9 @@ test('on-device OCR recognizes a generated card ID without external requests', a
   await expect(manual).toBeVisible();
   await expect(manual.getByLabel('Card name')).toHaveValue('Roronoa Zoro');
   await expect(manual.getByLabel('Card ID (if known)')).toHaveValue('OP01-001');
-  await manual.getByRole('button', { name: 'Continue to quantity' }).click();
-  await expect(page.getByRole('dialog', { name: 'Add Roronoa Zoro' })).toBeVisible();
+  await expect(manual.getByRole('button', { name: 'Continue to quantity' })).toHaveCount(0);
+  await expect(manual.getByRole('button', { name: 'Save to inventory' })).toBeVisible();
+  await expect(manual.getByLabel('Quantity')).toHaveValue('1');
   await page.getByRole('dialog').getByRole('button', { name: 'Close' }).click();
   await expect(page.getByRole('button', { name: 'My Inventory (0)' })).toBeVisible();
   expect(external).toEqual([]);

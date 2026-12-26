@@ -1,7 +1,9 @@
 .camera-entry { min-width: 0; }
 .camera-entry input[hidden] { display: none; }
 .scan-cards { min-width: 0; }
-.scan-cards > .scan-disclosure { display: flex; justify-content: flex-start; gap: .5rem; width: 100%; min-height: 44px; padding: .35rem .65rem; font-size: .8rem; }
+.scan-cards > .scan-trigger.secondary { display: flex; justify-content: flex-start; gap: .5rem; width: 100%; min-height: 44px; padding: .35rem .65rem; border: 1px solid #5277a8; border-radius: .4rem; background: transparent; color: var(--accent-strong, #9dc0ff); font-size: .8rem; font-weight: 700; }
+.scan-cards > .scan-trigger.secondary:hover { background: #243b5e; color: var(--accent-strong, #9dc0ff); }
+.scan-cards > .scan-trigger svg { width: 20px; height: 20px; }
 .scan-disclosure-indicator { margin-left: auto; font-size: 1rem; line-height: 1; }
 .scan-cards-content:not([hidden]) { display: grid; gap: .75rem; margin-top: .75rem; }
 .scan-mode { display: grid; gap: .4rem; color: var(--muted, #a0aec3); font-size: .85rem; }
@@ -77,8 +79,10 @@
 .camera-review-search li button[aria-pressed=true] { border-color: var(--accent, #79a8ff); }
 .camera-review-search li small { color: var(--muted, #a0aec3); font-size: .8rem; }
 .camera-review-footer { margin-top: .8rem; }
+@media (max-width: 700px) {
+  .scan-cards > .scan-trigger.secondary { font-size: .75rem; padding: .3rem .4rem; }
+}
 @media (max-width: 480px) {
-  .scan-cards > .scan-disclosure { font-size: .75rem; padding: .3rem .4rem; }
   .camera-entry-actions { flex-direction: column; }
   .camera-entry-actions button { flex-basis: auto; }
   .entry-dialog > .scan-evidence { padding: .15rem 1rem .5rem; }

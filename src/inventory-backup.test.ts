@@ -15,10 +15,19 @@ const printing: Printing = {
   sourceFiles: ['series.csv'], cardText: { colors: ['Red', 'Blue'], effect: null, trigger: 'A trigger', cost: '0' },
 };
 const row = (id = 'row-1', quantity = 2, overrides: Partial<InventoryRow> = {}): InventoryRow => ({
-  id, printing, quantity, language: 'English', condition: 'Near Mint', finish: 'Foil', location: 'Binder', notes: 'Custom', ...overrides,
+  id, printing, quantity, language: 'English', finish: 'Foil', location: 'Binder', notes: 'Custom', ...overrides,
 });
 
 describe('inventory backup data', () => {
+  it('strips legacy condition values from imports and exports without dropping the row', () => {
+    const legacy = { ...row(), condition: 'Near Mint' };
+    const parsed = parseInventoryBackup(JSON.stringify({ version: 1, exportedAt: timestamp, rows: [legacy] }));
+    expect(parsed.rows).toEqual([row()]);
+    expect(parsed.rows[0]).not.toHaveProperty('condition');
+    expect(JSON.parse(serializeInventoryBackup([legacy], timestamp)).rows[0]).not.toHaveProperty('condition');
+    expect(() => parseInventoryBackup(JSON.stringify({ version: 1, exportedAt: timestamp, rows: [{ ...row(), condition: 3 }] }))).toThrow(/condition.*string/);
+  });
+
   it('round trips custom and explicitly unknown data and leaves missing fields unknown', () => {
     const second = row('row-2', 1, { printing: { id: 'unknown:stable', gameId: 'other', name: 'Unknown', known: false, origin: 'catalog' }, notes: undefined });
     const serialized = serializeInventoryBackup([row(), second], timestamp);

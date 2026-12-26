@@ -1,8 +1,9 @@
 import { displaySet, imageFrom, setData } from './model';
-import type { Printing } from './model';
+import type { InventoryRow, Printing } from './model';
 
 export type CatalogGroup = { key: string; printing: Printing; printings: Printing[] };
 export type DetailPrintingGroup = { key: string; label: string; printings: Printing[] };
+export type InventoryGroup = { key: string; printing: Printing; rows: InventoryRow[] };
 
 export function catalogGroupKey(printing: Printing): string {
   if (!printing.cardId || printing.origin !== 'catalog') return `printing:${printing.id}`;
@@ -33,6 +34,23 @@ export function groupCatalog(printings: Printing[]): CatalogGroup[] {
 export function galleryPrintings(printing: Printing, catalog: Printing[]): Printing[] {
   const key = catalogGroupKey(printing);
   return catalog.filter((other) => catalogGroupKey(other) === key);
+}
+
+export function inventoryGroupKey(row: InventoryRow): string {
+  const printing = row.printing;
+  if (printing.origin !== 'catalog' || !printing.known || printing.id.startsWith('unknown:') || !printing.cardId?.trim()) return `inventory-row:${row.id}`;
+  return `inventory-card:${JSON.stringify([printing.gameId, printing.cardId.trim().toLowerCase()])}`;
+}
+
+export function groupInventory(rows: InventoryRow[]): InventoryGroup[] {
+  const groups = new Map<string, InventoryGroup>();
+  for (const row of rows) {
+    const key = inventoryGroupKey(row);
+    const group = groups.get(key);
+    if (group) group.rows.push(row);
+    else groups.set(key, { key, printing: row.printing, rows: [row] });
+  }
+  return [...groups.values()];
 }
 
 export function detailPrintingGroups(printing: Printing, related: Printing[]): DetailPrintingGroup[] {

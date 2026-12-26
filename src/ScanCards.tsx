@@ -80,7 +80,7 @@ export default function ScanCards({ open, onOpenChange, id, disclosure = false, 
   }
 
   return <div className="scan-cards">
-    <button ref={trigger} type="button" className={disclosure ? 'scan-disclosure secondary' : 'secondary'} aria-expanded={open} aria-controls={target} onClick={() => { if (open) close(); else onOpenChange(true); }}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m13-5v3a2 2 0 0 1-2 2h-3M8 8h8v8H8z" /></svg><span>Scan cards</span>{disclosure && <span className="scan-disclosure-indicator" aria-hidden="true">{open ? '−' : '+'}</span>}</button>
+    <button ref={trigger} type="button" className={disclosure ? 'scan-trigger scan-disclosure secondary' : 'scan-trigger secondary'} aria-expanded={open} aria-controls={target} onClick={() => { if (open) close(); else onOpenChange(true); }}><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m13-5v3a2 2 0 0 1-2 2h-3M8 8h8v8H8z" /></svg><span>Scan cards</span>{disclosure && <span className="scan-disclosure-indicator" aria-hidden="true">{open ? '−' : '+'}</span>}</button>
     <div ref={content} id={target} hidden={!open} className="scan-cards-content" onFocusCapture={() => { focusInside.current = true; }}>
       {open && <ScanModes {...props} onCancel={() => { props.onCancel?.(); close(); }} />}
     </div>
