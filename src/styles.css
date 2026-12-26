@@ -349,15 +349,11 @@ fieldset input { margin: 0; accent-color: var(--accent); }
   .form-grid { grid-template-columns: 1fr; }
 }
 @media (max-width: 360px) {
-  .sidebar .brand { display: none; }
-  .sidebar nav button svg { display: none; }
   .workspace-stats { gap: .35rem; }
   .cards { grid-template-columns: 1fr; }
   .catalog-picker-results .card-picker-results { grid-template-columns: 1fr; }
 }
 @media (max-width: 480px) {
   .brand > div { display: none; }
-  .sidebar nav { flex: 1; justify-content: flex-end; }
-  .sidebar nav button svg { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { scroll-behavior: auto !important; } }

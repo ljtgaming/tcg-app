@@ -73,6 +73,20 @@ describe('selling posts', () => {
     expect(generateSellingPost({ ...draft, payment: 'Cash' }, '{{title}}\nPayment: {{payment}} | Shipping: {{shipping}}\nNotes: {{notes}}\n{{cards}}')).not.toMatch(/Shipping:|Notes:|Price:/);
   });
 
+  it('renders optional card language, preserves older history and saves scanned language', async () => {
+    const draft = selectSellingPostCard(emptySellingPost(), catalog.printings[0]);
+    expect(generateSellingPost(draft)).not.toContain('Language:');
+    const withLanguage = { ...draft, cards: [{ ...draft.cards[0], language: 'JP', quantity: 4 }] };
+    expect(generateSellingPost(withLanguage)).toContain('Quantity: 4\nLanguage: Japanese');
+    expect(generateSellingPost(withLanguage, '{{cards}}')).toContain('Language: Japanese');
+    expect(generateSellingPost({ ...draft, cards: [{ ...draft.cards[0], language: 'EN' }] }, '{{#cards}}{{language}}{{/cards}}')).toBe('English');
+    const saved = createSellingPostRecord(withLanguage, 'Saved', defaultSellingPostTemplate);
+    await saveSellingPost(saved);
+    expect((await readSellingPostData()).history).toEqual([saved]);
+    const legacy = { ...draft, cards: [{ ...draft.cards[0], language: undefined }] };
+    expect(generateSellingPost(legacy)).not.toContain('Language:');
+  });
+
   it('omits empty optional fields and conjunctions without changing populated fields or existing separators', () => {
     const draft = selectSellingPostCard(emptySellingPost(), catalog.printings[0]);
     const template = 'Payment: {{payment}} and Shipping: {{shipping}} and Notes: {{notes}}';

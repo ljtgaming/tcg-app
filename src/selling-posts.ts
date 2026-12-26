@@ -1,5 +1,6 @@
 import { searchCatalog } from './catalog';
 import { displaySet, newId, positiveQuantity } from './model';
+import { normalizeLanguage } from './language';
 import type { Catalog, Printing } from './model';
 
 export type SellingPostCard = {
@@ -9,6 +10,7 @@ export type SellingPostCard = {
   set: string;
   variant: string;
   quantity: number | string;
+  language?: string;
   price: string;
 };
 
@@ -32,11 +34,11 @@ export type SavedSellingPost = {
 export type SellingPostTemplate = { id: string; name: string; template: string };
 export type SellingPostData = { template: string; templates: SellingPostTemplate[]; selectedTemplateId: string; history: SavedSellingPost[] };
 
-export const defaultSellingPostTemplate = '{{title}}\n\n{{#cards}}\n{{name}} ({{cardId}})\nSet: {{set}} | Variant: {{variant}}\nQuantity: {{quantity}}\nPrice: {{price}}\n{{/cards}}\n\nPayment: {{payment}}\nShipping: {{shipping}}\nNotes: {{notes}}';
+export const defaultSellingPostTemplate = '{{title}}\n\n{{#cards}}\n{{name}} ({{cardId}})\nSet: {{set}} | Variant: {{variant}}\nQuantity: {{quantity}}\nLanguage: {{language}}\nPrice: {{price}}\n{{/cards}}\n\nPayment: {{payment}}\nShipping: {{shipping}}\nNotes: {{notes}}';
 export const defaultSellingPostTemplateId = 'default';
 export const sellingPostTemplatePresets: SellingPostTemplate[] = [
-  { id: 'preset:single-card', name: 'Single card', template: '{{title}}\n\n{{#cards}}\n{{name}} ({{cardId}})\nSet: {{set}} | Variant: {{variant}}\nQuantity: {{quantity}}\nPrice: {{price}}\n{{/cards}}\n\nPayment: {{payment}}\nShipping: {{shipping}}\nNotes: {{notes}}' },
-  { id: 'preset:bundle', name: 'Bundle', template: '{{title}}\nBundle offer\n\n{{#cards}}\n{{name}} ({{cardId}}) — {{quantity}} available\nSet: {{set}} | Variant: {{variant}}\nPrice: {{price}}\n{{/cards}}\n\nPayment: {{payment}}\nShipping: {{shipping}}\nNotes: {{notes}}' },
+  { id: 'preset:single-card', name: 'Single card', template: '{{title}}\n\n{{#cards}}\n{{name}} ({{cardId}})\nSet: {{set}} | Variant: {{variant}}\nQuantity: {{quantity}}\nLanguage: {{language}}\nPrice: {{price}}\n{{/cards}}\n\nPayment: {{payment}}\nShipping: {{shipping}}\nNotes: {{notes}}' },
+  { id: 'preset:bundle', name: 'Bundle', template: '{{title}}\nBundle offer\n\n{{#cards}}\n{{name}} ({{cardId}}) — {{quantity}} available\nSet: {{set}} | Variant: {{variant}}\nLanguage: {{language}}\nPrice: {{price}}\n{{/cards}}\n\nPayment: {{payment}}\nShipping: {{shipping}}\nNotes: {{notes}}' },
 ];
 
 const databaseName = 'tcg-selling-posts';
@@ -70,6 +72,11 @@ export function sellingPostCard(printing: Printing): SellingPostCard {
 export function sellingPostPrintingLabel(printing: Printing): string {
   const variant = printing.variantLabel || (printing.sourceVariantId ? `Variant ${printing.sourceVariantId}` : 'Variant unknown');
   return `${displaySet(printing) || 'Set unknown'} · ${variant}${printing.known ? '' : ' · Exact printing unknown'}`;
+}
+
+export function sellingPostLanguage(value?: string): string {
+  const language = normalizeLanguage(value);
+  return language === 'EN' ? 'English' : language === 'JP' ? 'Japanese' : language?.trim() || '';
 }
 
 export function selectSellingPostCard(draft: SellingPostDraft, printing: Printing): SellingPostDraft {
@@ -127,6 +134,7 @@ function renderCards(template: string, cards: SellingPostCard[]): string {
     set: clean(card.set) || 'Set unknown',
     variant: clean(card.variant) || 'Variant unknown',
     quantity: String(card.quantity),
+    language: sellingPostLanguage(card.language),
     price: clean(card.price),
   })).filter(Boolean).join('\n\n');
 }
@@ -143,7 +151,7 @@ export function generateSellingPost(draft: SellingPostDraft, template = defaultS
   validateSellingPostQuantities(draft.cards);
   const values = { title: clean(draft.title), payment: clean(draft.payment), shipping: clean(draft.shipping), notes: clean(draft.notes) };
   const sections = template.split(/{{#cards}}([\s\S]*?){{\/cards}}/g);
-  const rendered = sections.map((section, index) => index % 2 ? renderCards(section, draft.cards) : section.replace(/{{\s*cards\s*}}/g, () => renderCards('{{name}} ({{cardId}})\nSet: {{set}} | Variant: {{variant}}\nQuantity: {{quantity}}\nPrice: {{price}}', draft.cards))).join('');
+  const rendered = sections.map((section, index) => index % 2 ? renderCards(section, draft.cards) : section.replace(/{{\s*cards\s*}}/g, () => renderCards('{{name}} ({{cardId}})\nSet: {{set}} | Variant: {{variant}}\nQuantity: {{quantity}}\nLanguage: {{language}}\nPrice: {{price}}', draft.cards))).join('');
   return rendered.split(/\r\n?|\n/).map((line) => renderLine(line, values)).join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
@@ -161,7 +169,7 @@ function validateTemplate(template: string): void {
     }
   }
   if (insideCards) throw new Error('The template must close each {{#cards}} section with {{/cards}}.');
-  const known = ['title', 'cards', 'name', 'cardId', 'card_id', 'cardid', 'id', 'card_name', 'cardname', 'set', 'variant', 'quantity', 'price', 'payment', 'shipping', 'notes', '#cards', '/cards'];
+  const known = ['title', 'cards', 'name', 'cardId', 'card_id', 'cardid', 'id', 'card_name', 'cardname', 'set', 'variant', 'quantity', 'language', 'price', 'payment', 'shipping', 'notes', '#cards', '/cards'];
   const invalid = tokens.find((token) => !known.includes(token[1]));
   if (invalid) throw new Error(`Unknown template field: ${invalid[1]}. Use the listed fields.`);
 }
@@ -227,7 +235,7 @@ function record(value: unknown): value is Record<string, unknown> {
 }
 
 function draftValid(value: unknown): value is SellingPostDraft {
-  return record(value) && typeof value.title === 'string' && typeof value.payment === 'string' && typeof value.shipping === 'string' && typeof value.notes === 'string' && Array.isArray(value.cards) && value.cards.every((card: unknown) => record(card) && typeof card.printingId === 'string' && typeof card.name === 'string' && typeof card.cardId === 'string' && typeof card.set === 'string' && typeof card.variant === 'string' && (typeof card.quantity === 'string' || typeof card.quantity === 'number') && typeof card.price === 'string');
+  return record(value) && typeof value.title === 'string' && typeof value.payment === 'string' && typeof value.shipping === 'string' && typeof value.notes === 'string' && Array.isArray(value.cards) && value.cards.every((card: unknown) => record(card) && typeof card.printingId === 'string' && typeof card.name === 'string' && typeof card.cardId === 'string' && typeof card.set === 'string' && typeof card.variant === 'string' && (typeof card.quantity === 'string' || typeof card.quantity === 'number') && (card.language === undefined || typeof card.language === 'string') && typeof card.price === 'string');
 }
 
 function historyValid(value: unknown): value is SavedSellingPost {

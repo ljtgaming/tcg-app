@@ -44,9 +44,10 @@ export type QuantityFieldProps = {
   required?: boolean;
   error?: string;
   ariaLabel?: string;
+  errorRole?: 'alert' | 'status';
 };
 
-export function QuantityField({ value, onChange, label = 'Quantity', id, disabled, required, error, ariaLabel }: QuantityFieldProps) {
+export function QuantityField({ value, onChange, label = 'Quantity', id, disabled, required, error, ariaLabel, errorRole = 'alert' }: QuantityFieldProps) {
   const generatedId = useId();
   const inputId = id || generatedId;
   const errorId = `${inputId}-error`;
@@ -58,7 +59,7 @@ export function QuantityField({ value, onChange, label = 'Quantity', id, disable
     <input id={inputId} type="number" min="1" step="1" inputMode="numeric" value={value} disabled={disabled} required={required}
       aria-label={ariaLabel} aria-invalid={Boolean(message) || invalid || undefined} aria-describedby={message ? errorId : undefined}
       onChange={(event) => onChange(event.target.value)} />
-    {message && <span id={errorId} className="quantity-field-error ui-quantity-error" role="alert">{message}</span>}
+    {message && <span id={errorId} className="quantity-field-error ui-quantity-error" role={errorRole}>{message}</span>}
   </div>;
 }
 

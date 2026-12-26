@@ -27,7 +27,7 @@
 .camera-entry-results li button { width: 100%; justify-content: flex-start; align-items: flex-start; flex-direction: column; text-align: left; overflow-wrap: anywhere; }
 .camera-entry-results li span, .camera-entry-results li small { color: var(--muted, #a0aec3); font-size: .8rem; }
 .camera-entry-results li small { display: block; margin: .15rem 0 0 .15rem; }
-.camera-entry-results .camera-entry-match-toggle { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+.camera-entry-results .camera-entry-match-toggle, .selling-posts-selected .camera-entry-match-toggle { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
 .camera-entry-match-toggle strong, .camera-entry-match-toggle > span:not(.camera-entry-match-indicator) { grid-column: 1; }
 .camera-entry-match-toggle .camera-entry-match-indicator { grid-column: 2; grid-row: 1 / span 2; align-self: center; font-size: 1rem; }
 .camera-entry-match-content:not([hidden]) { margin-top: .5rem; }

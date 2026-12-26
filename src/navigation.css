@@ -25,8 +25,10 @@
 @media (max-width: 700px) {
   .sidebar nav.navigation {
     display: flex;
-    gap: .25rem;
+    flex: 0 0 auto;
+    gap: .5rem;
     justify-content: flex-end;
+    margin-left: auto;
     min-width: 0;
   }
 
@@ -53,8 +55,4 @@
     width: auto;
     height: 2px;
   }
-}
-
-@media (max-width: 480px) {
-  .sidebar nav.navigation { justify-content: center; }
 }

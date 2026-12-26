@@ -30,9 +30,23 @@ test('desktop navigation keeps icons and labels with a non-color active indicato
 });
 
 test('narrow navigation keeps only icons, accessible names and an active indicator without overlap', async ({ page }) => {
-  for (const width of [320, 375, 480]) {
+  for (const width of [320, 360, 361, 375, 480, 481, 700]) {
     await page.setViewportSize({ width, height: 800 });
     const nav = page.getByRole('navigation', { name: 'Main navigation' });
+    const brand = page.locator('.sidebar .brand');
+    const mark = brand.locator('.brand-mark');
+    await expect(mark).toBeVisible();
+    const brandBox = await brand.boundingBox();
+    const markBox = await mark.boundingBox();
+    expect(brandBox?.x).toBe(16);
+    expect(markBox?.width).toBe(34);
+    expect(markBox?.height).toBe(34);
+    if (width <= 480) await expect(brand.locator('div')).toBeHidden();
+    else await expect(brand.locator('div')).toBeVisible();
+    const navBox = await nav.boundingBox();
+    expect(navBox?.x).toBe(width - 216);
+    expect(navBox?.width).toBe(200);
+    expect(navBox?.x).toBeGreaterThanOrEqual((brandBox?.x ?? 0) + (brandBox?.width ?? 0) + 12);
     for (const name of ['Catalog', 'My Inventory (0)', 'Selling posts', 'Decks']) {
       const button = nav.getByRole('button', { name, exact: true });
       await button.click();
@@ -43,17 +57,29 @@ test('narrow navigation keeps only icons, accessible names and an active indicat
         await expect(destination.locator('.navigation-text')).toBeHidden();
         await expect(destination).toHaveAttribute('title', label);
         const size = await destination.boundingBox();
-        expect(size?.width).toBeGreaterThanOrEqual(44);
-        expect(size?.height).toBeGreaterThanOrEqual(44);
+        expect(size?.width).toBe(44);
+        expect(size?.height).toBe(44);
       }
       expect(await button.evaluate((element) => getComputedStyle(element, '::after').height)).toBe('2px');
       const boxes = await nav.getByRole('button').evaluateAll((buttons) => buttons.map((element) => {
         const box = element.getBoundingClientRect();
         return { left: box.left, right: box.right };
       }));
-      for (let index = 1; index < boxes.length; index++) expect(boxes[index].left).toBeGreaterThanOrEqual(boxes[index - 1].right);
-      expect(boxes[0].left).toBeGreaterThanOrEqual(0);
-      expect(boxes[boxes.length - 1].right).toBeLessThanOrEqual(width);
+      for (let index = 1; index < boxes.length; index++) expect(boxes[index].left - boxes[index - 1].right).toBe(8);
+      expect(boxes[boxes.length - 1].right).toBe(width - 16);
     }
+    await nav.getByRole('button', { name: 'Decks' }).focus();
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Shift+Tab');
+    const decks = nav.getByRole('button', { name: 'Decks' });
+    await expect(decks).toBeFocused();
+    await expect(decks).toHaveCSS('outline-style', 'solid');
+    await expect(decks).toHaveCSS('outline-width', '2px');
   }
+  await page.setViewportSize({ width: 701, height: 800 });
+  const nav = page.getByRole('navigation', { name: 'Main navigation' });
+  await expect(nav).toHaveCSS('display', 'grid');
+  await expect(nav.getByRole('button', { name: 'Decks' }).locator('.navigation-text')).toBeVisible();
+  await expect(page.locator('.sidebar .brand > div')).toBeVisible();
+  expect(await nav.getByRole('button', { name: 'Decks' }).evaluate((button) => getComputedStyle(button, '::after').width)).toBe('3px');
 });

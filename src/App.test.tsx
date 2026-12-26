@@ -315,7 +315,7 @@ describe('first inventory flow', () => {
     await user.click(screen.getByRole('button', { name: 'Add to selling post' }));
     expect(await readInventory()).toEqual([]);
     await user.click(screen.getByRole('button', { name: 'Selling posts' }));
-    expect(await screen.findByText('Monkey.D.Luffy (OP16-015)')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Monkey.D.Luffy (OP16-015)' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'My Inventory (0)' })).toBeInTheDocument();
   });
 
@@ -335,7 +335,7 @@ describe('first inventory flow', () => {
     await user.click(screen.getByRole('button', { name: 'Selling posts' }));
     expect(container.querySelectorAll('input[aria-label="Upload an image"]')).toHaveLength(0);
     expect(screen.getByRole('button', { name: 'Scan cards' })).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.getByText('Monkey.D.Luffy (OP16-015)')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Monkey.D.Luffy (OP16-015)' })).toBeInTheDocument();
     expect(await readInventory()).toEqual([]);
   });
 
@@ -367,7 +367,7 @@ describe('first inventory flow', () => {
     expect(result).toHaveFocus();
     await user.click(result);
     await user.click(screen.getByRole('button', { name: 'Add to selling post' }));
-    expect(await screen.findByText('Monkey.D.Luffy (OP16-015)')).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Monkey.D.Luffy (OP16-015)' })).toBeInTheDocument();
     expect(await readInventory()).toEqual([]);
   });
 

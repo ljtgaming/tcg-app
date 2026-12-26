@@ -60,7 +60,7 @@ for (const width of [375, 1280]) {
     await expect(posts.getByRole('button', { name: /Selected Monkey.D.Luffy.*p1/ })).toBeDisabled();
     await posts.getByRole('button', { name: 'Clear search catalog for a post' }).click();
     await expect(postSearch).toBeFocused();
-    await expect(posts.getByText('Monkey.D.Luffy (OP16-015)')).toBeVisible();
+    await expect(posts.getByRole('button', { name: 'Monkey.D.Luffy (OP16-015)', exact: true })).toBeVisible();
     await page.getByRole('button', { name: 'Decks' }).click();
     const decks = page.getByRole('region', { name: 'Decks' });
     const deckSearch = decks.getByRole('searchbox');

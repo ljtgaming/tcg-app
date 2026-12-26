@@ -25,12 +25,15 @@ async function selectCard(user: ReturnType<typeof userEvent.setup>, query: strin
 }
 
 async function editCard(user: ReturnType<typeof userEvent.setup>, name = 'Zoro', id = 'OP01-001') {
-  await user.click(screen.getByRole('button', { name: `Edit ${name} (${id})` }));
-  return screen.getByRole('dialog', { name: `Edit ${name}` });
+  const toggle = screen.getByRole('button', { name: `${name} (${id})` });
+  if (toggle.getAttribute('aria-expanded') !== 'true') await user.click(toggle);
+  return toggle.closest('li')!;
 }
 
 async function saveCard(user: ReturnType<typeof userEvent.setup>) {
-  await user.click(screen.getByRole('button', { name: 'Save changes' }));
+  expect(user).toBeDefined();
+  expect(screen.queryByRole('button', { name: 'Save changes' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 }
 
 beforeEach(async () => {
@@ -48,23 +51,30 @@ describe('selling-post editor', { timeout: 15000 }, () => {
     const user = userEvent.setup();
     const add = vi.fn();
     const close = vi.fn();
-    const manual = vi.fn();
     const printing = catalog.printings[0];
-    const picker = <SellingScanPrinting printing={printing} printings={[printing]} selectedIds={[]} onAdd={add} onClose={close} onManual={manual} />;
+    const picker = <SellingScanPrinting printing={printing} printings={[printing]} selectedIds={[]} onAdd={add} />;
     const mounted = render(picker);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Choose printing for Zoro' })).toHaveFocus();
-    expect(screen.getByRole('button', { name: 'Add to post draft' })).toBeDisabled();
+    expect(screen.getByRole('region', { name: 'Choose printing for Zoro' })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Set' })).toHaveFocus();
+    expect(screen.queryByRole('heading')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Use unknown printing' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Search manually' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add to draft' })).toBeDisabled();
+    expect(screen.getByRole('spinbutton', { name: 'Quantity' })).toHaveValue(1);
+    expect(screen.getByRole('combobox', { name: 'Language' })).toHaveValue('JP');
+    expect(screen.getByRole('textbox', { name: 'Individual price (optional)' })).toHaveValue('');
     await user.click(screen.getByRole('button', { name: /Select variant Foil/ }));
     expect(add).not.toHaveBeenCalled();
     mounted.unmount();
     render(<Dialog labelledBy="comparison-heading" focusKey="comparison" onClose={close}><h2 id="comparison-heading" data-dialog-heading tabIndex={-1}>Comparison</h2>{picker}</Dialog>);
     expect(screen.getByRole('dialog')).toHaveAttribute('aria-modal', 'true');
-    expect(screen.getByRole('button', { name: 'Add to post draft' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Add to draft' })).toBeDisabled();
     await user.click(screen.getByRole('button', { name: /Select variant Foil/ }));
     expect(add).not.toHaveBeenCalled();
-    await user.click(screen.getByRole('button', { name: 'Add to post draft' }));
-    expect(add).toHaveBeenCalledExactlyOnceWith(printing);
+    await user.click(screen.getByRole('button', { name: 'Add to draft' }));
+    expect(add).toHaveBeenCalledExactlyOnceWith(printing, { quantity: 1, language: 'JP', price: '' });
   });
 
   it('starts search-first and opens shared details without adding, while explicit selection stays separate', async () => {
@@ -81,7 +91,55 @@ describe('selling-post editor', { timeout: 15000 }, () => {
     expect(screen.getByText(/No cards selected/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /Select Zoro/ }));
     expect(screen.getByRole('button', { name: 'Remove Zoro' })).toBeInTheDocument();
+    const selected = screen.getByRole('button', { name: 'Zoro (OP01-001)' });
+    expect(selected.closest('.selling-posts-selected-toggle')).toHaveClass('secondary', 'camera-entry-match-toggle');
+    expect(selected).toHaveAttribute('aria-expanded', 'true');
+    const selectedRow = selected.closest('li')!;
+    expect(within(selected.closest('.selling-posts-card-heading') as HTMLElement).queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
+    expect(within(selected.closest('.selling-posts-selected-toggle') as HTMLElement).getByRole('button', { name: 'Remove Zoro' })).toBeVisible();
+    expect(selectedRow.querySelector('.selling-posts-card-summary')).toBeNull();
+    expect(within(selectedRow).getByRole('combobox', { name: 'Set' })).toBeVisible();
+    expect(within(selectedRow).getByRole('button', { name: /Select variant Foil/ })).toBeVisible();
+    expect(within(selectedRow).getByRole('spinbutton', { name: 'Quantity' })).toHaveValue(1);
+    expect(within(selectedRow).getByRole('combobox', { name: 'Language' })).toBeVisible();
+    expect(within(selectedRow).getByRole('textbox', { name: 'Individual price (optional)' })).toBeVisible();
+    await user.click(selected);
+    expect(selected).toHaveAttribute('aria-expanded', 'false');
+    expect(within(selectedRow).queryByRole('combobox', { name: 'Set' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Edit Zoro (OP01-001)' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Remove Zoro' })).toBeVisible();
+    await user.click(selected);
+    expect(selected).toHaveAttribute('aria-expanded', 'true');
+    expect(within(selectedRow).getByRole('combobox', { name: 'Set' })).toBeVisible();
     expect(details).toHaveBeenCalledTimes(1);
+    expect((await posts.readSellingPostData()).history).toEqual([]);
+  });
+
+  it('updates selected-card printing, quantity, language and price inline without a Save button', async () => {
+    const user = userEvent.setup();
+    const variants = parseCatalog('cardId,name,set,variant\nOP01-001,Zoro,Romance Dawn,Foil\nOP01-001,Zoro,Romance Dawn,Standard', 'variants.csv');
+    render(<SellingPosts catalog={variants} />);
+    await ready();
+    await selectCard(user, 'OP01-001', 'Zoro.*Romance Dawn · Foil');
+    const selected = screen.getByRole('button', { name: 'Zoro (OP01-001)' });
+    const row = selected.closest('li')!;
+    const quantity = within(row).getByRole('spinbutton', { name: 'Quantity' });
+    await user.clear(quantity);
+    expect(within(row).queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
+    fireEvent.change(quantity, { target: { value: '3' } });
+    await user.selectOptions(within(row).getByRole('combobox', { name: 'Language' }), 'JP');
+    await user.type(within(row).getByRole('textbox', { name: 'Individual price (optional)' }), ' PHP 75 ');
+    await user.click(within(row).getByRole('button', { name: /Select variant Standard/ }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    const updated = screen.getByRole('button', { name: 'Zoro (OP01-001)' });
+    const updatedRow = updated.closest('li')!;
+    expect(updated).toHaveAttribute('aria-expanded', 'true');
+    expect(within(updatedRow).getByRole('button', { name: /Select variant Standard/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(updatedRow).getByRole('spinbutton', { name: 'Quantity' })).toHaveValue(3);
+    expect(within(updatedRow).getByRole('combobox', { name: 'Language' })).toHaveValue('JP');
+    expect(within(updatedRow).getByRole('textbox', { name: 'Individual price (optional)' })).toHaveValue(' PHP 75 ');
+    await user.click(screen.getByRole('button', { name: 'Generate post' }));
+    expect(screen.getByLabelText<HTMLTextAreaElement>('Post output').value).toContain('Quantity: 3\nLanguage: Japanese\nPrice: PHP 75');
     expect((await posts.readSellingPostData()).history).toEqual([]);
   });
 
@@ -92,19 +150,18 @@ describe('selling-post editor', { timeout: 15000 }, () => {
     await ready();
     await selectCard(user, 'OP01-001', 'Zoro.*Romance Dawn · Foil');
     let dialog = await editCard(user);
-    expect(within(dialog).queryByRole('textbox', { name: 'Set' })).not.toBeInTheDocument();
-    expect(within(dialog).queryByRole('textbox', { name: 'Variant' })).not.toBeInTheDocument();
+    expect(within(dialog).getByRole('combobox', { name: 'Set' })).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: /Select variant Foil/ })).toHaveAttribute('aria-pressed', 'true');
     fireEvent.change(within(dialog).getByLabelText('Quantity'), { target: { value: '4' } });
     await user.type(within(dialog).getByLabelText('Individual price (optional)'), 'PHP 42');
-    await user.click(within(dialog).getByRole('button', { name: 'Change printing' }));
-    expect(screen.getByRole('searchbox')).toHaveFocus();
-    await user.click(screen.getByRole('button', { name: /Select Zoro.*Paramount War/ }));
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Set' }), 'set:paramountwar');
+    await user.click(within(dialog).getByRole('button', { name: /Select variant Standard/ }));
     expect(screen.getByRole('button', { name: 'Remove Zoro' })).toBeInTheDocument();
     dialog = await editCard(user);
     expect(within(dialog).getByLabelText('Quantity')).toHaveValue(4);
     expect(within(dialog).getByLabelText('Individual price (optional)')).toHaveValue('PHP 42');
     await saveCard(user);
-    expect(within(screen.getByRole('button', { name: 'Remove Zoro' }).closest('li')!).getByText('Set: Paramount War')).toBeInTheDocument();
+    expect(within(screen.getByRole('button', { name: 'Remove Zoro' }).closest('li')!).getByRole('combobox', { name: 'Set' })).toHaveValue('set:paramountwar');
     const custom = posts.createSellingPostRecord({ ...posts.emptySellingPost(), cards: [{ ...posts.sellingPostCard(variants.printings[0]), printingId: 'unknown:custom', name: 'Custom card', set: '', variant: '' }] }, 'Custom post', posts.defaultSellingPostTemplate);
     await posts.saveSellingPost(custom);
     mounted.unmount();
@@ -117,8 +174,8 @@ describe('selling-post editor', { timeout: 15000 }, () => {
     await user.type(within(dialog).getByLabelText('Set'), 'Custom set');
     await user.type(within(dialog).getByLabelText('Variant'), 'Custom variant');
     await saveCard(user);
-    expect(screen.getByText('Set: Custom set')).toBeInTheDocument();
-    expect(screen.getByText('Variant: Custom variant')).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('Set')).toHaveValue('Custom set');
+    expect(within(dialog).getByLabelText('Variant')).toHaveValue('Custom variant');
   });
 
   it('leaves explicitly unknown catalog printings editable', async () => {
@@ -141,8 +198,8 @@ describe('selling-post editor', { timeout: 15000 }, () => {
     await selectCard(user, 'Zoro', 'Zoro');
     await selectCard(user, 'Nami', 'Nami');
     const zoro = screen.getByRole('button', { name: 'Remove Zoro' }).closest('li')!;
-    expect(screen.getByRole('button', { name: 'Edit Zoro (OP01-001)' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Edit Nami (OP02-002)' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Edit Zoro (OP01-001)' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Edit Nami (OP02-002)' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Expand all' })).not.toBeInTheDocument();
     let dialog = await editCard(user);
     fireEvent.change(within(dialog).getByLabelText('Quantity'), { target: { value: '0' } });
@@ -165,13 +222,12 @@ describe('selling-post editor', { timeout: 15000 }, () => {
     await user.click(screen.getByRole('button', { name: 'Generate post' }));
     expect(screen.getByRole('alert')).toHaveTextContent('Quantity for Zoro');
     expect(screen.getByRole('alert')).toHaveTextContent('Quantity for Zoro');
-    expect(screen.getByText('Quantity must be a positive whole number.')).toBeVisible();
-    expect(within(zoro).getByText('Price: PHP 50')).toBeVisible();
-    expect(within(zoro).queryByLabelText('Quantity')).not.toBeInTheDocument();
+    expect(screen.getAllByText('Quantity must be a positive whole number.').length).toBeGreaterThan(0);
+    expect(within(zoro).getByLabelText('Individual price (optional)')).toHaveValue('PHP 50');
+    expect(within(zoro).getByLabelText('Quantity')).toHaveValue(0);
     dialog = await editCard(user);
     expect(within(dialog).getByLabelText('Quantity')).toHaveValue(0);
     expect(within(dialog).getByLabelText('Individual price (optional)')).toHaveValue('PHP 50');
-    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     await user.click(screen.getByRole('button', { name: 'Remove all' }));
     expect(screen.getByText('Remove all 2 selected cards? Other post fields and saved history will be kept.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
@@ -198,35 +254,29 @@ describe('selling-post editor', { timeout: 15000 }, () => {
     await user.type(within(dialog).getByLabelText('Individual price (optional)'), 'PHP 25');
     await saveCard(user);
     await selectCard(user, 'Nami', 'Nami');
-    expect(screen.getByRole('button', { name: 'Edit Zoro (OP01-001)' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Edit Nami (OP02-002)' })).toBeInTheDocument();
-    expect(screen.getByText('Price: PHP 25')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Edit Zoro (OP01-001)' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Edit Nami (OP02-002)' })).not.toBeInTheDocument();
+    expect(within(screen.getByRole('button', { name: 'Zoro (OP01-001)' }).closest('li')!).getByLabelText('Individual price (optional)')).toHaveValue('PHP 25');
     await selectCard(user, 'Robin', 'Robin');
-    expect(screen.getByRole('button', { name: 'Edit Robin (OP03-003)' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Robin (OP03-003)' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Collapse all' })).not.toBeInTheDocument();
   });
 
-  it('prefills the Edit dialog, discards canceled edits and restores focus', async () => {
+  it('prefills selected-card fields and applies edits immediately', async () => {
     const user = userEvent.setup();
     render(<SellingPosts catalog={catalog} />);
     await ready();
     await selectCard(user, 'Zoro', 'Zoro');
-    const edit = screen.getByRole('button', { name: 'Edit Zoro (OP01-001)' });
-    await user.click(edit);
-    let dialog = screen.getByRole('dialog', { name: 'Edit Zoro' });
-    expect(within(dialog).getByRole('heading', { name: 'Edit Zoro' })).toHaveFocus();
+    const edit = screen.getByRole('button', { name: 'Zoro (OP01-001)' });
+    const dialog = edit.closest('li')!;
     expect(within(dialog).getByLabelText('Card name')).toHaveValue('Zoro');
     expect(within(dialog).getByLabelText('Quantity')).toHaveValue(1);
     await user.type(within(dialog).getByLabelText('Individual price (optional)'), 'PHP 99');
-    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-    expect(edit).toHaveFocus();
-    expect(screen.queryByText('Price: PHP 99')).not.toBeInTheDocument();
+    expect(within(dialog).getByLabelText('Individual price (optional)')).toHaveValue('PHP 99');
     await user.click(edit);
-    dialog = screen.getByRole('dialog', { name: 'Edit Zoro' });
-    expect(within(dialog).getByLabelText('Individual price (optional)')).toHaveValue('');
-    await user.keyboard('{Escape}');
     expect(edit).toHaveFocus();
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await user.click(edit);
+    expect(within(dialog).getByLabelText('Individual price (optional)')).toHaveValue('PHP 99');
   });
 
   it('clears generated and manually edited output on New post without disturbing history or template selection', async () => {
@@ -274,8 +324,8 @@ describe('selling-post editor', { timeout: 15000 }, () => {
     expect(queued).toHaveBeenCalledTimes(2);
     expect(queued).toHaveBeenLastCalledWith(catalog.printings[1].id);
     expect(screen.getByLabelText('Post title (optional)')).toHaveValue('Queued offer');
-    expect(screen.getByText('Price: PHP 25')).toBeInTheDocument();
-    expect(screen.getAllByText('Quantity: 1')).toHaveLength(2);
+    expect(within(screen.getByRole('button', { name: 'Zoro (OP01-001)' }).closest('li')!).getByLabelText('Individual price (optional)')).toHaveValue('PHP 25');
+    expect(screen.getAllByRole('spinbutton', { name: 'Quantity' })).toHaveLength(2);
     mounted.rerender(<SellingPosts catalog={catalog} queuedPrintings={[]} onQueued={queued} />);
     mounted.rerender(<SellingPosts catalog={catalog} queuedPrintings={[catalog.printings[1]]} onQueued={queued} />);
     expect(queued).toHaveBeenCalledTimes(3);
@@ -304,7 +354,7 @@ describe('selling-post editor', { timeout: 15000 }, () => {
     const choice = screen.getByRole('region', { name: 'Choose printing for Nami' });
     expect(screen.queryByRole('button', { name: 'Remove Nami' })).not.toBeInTheDocument();
     await user.click(within(choice).getByRole('button', { name: /Select variant Standard/ }));
-    await user.click(within(choice).getByRole('button', { name: 'Add to post draft' }));
+    await user.click(within(choice).getByRole('button', { name: 'Add to draft' }));
     expect(screen.getByRole('button', { name: 'Remove Nami' })).toBeInTheDocument();
     await user.type(screen.getByRole('searchbox'), 'Nami');
     expect(screen.getByRole('button', { name: /Selected Nami/ })).toBeDisabled();
@@ -315,7 +365,45 @@ describe('selling-post editor', { timeout: 15000 }, () => {
     recognition.mockRestore();
   });
 
-  it('groups scanned variants, preserves the draft on cancel, and requires explicit exact or unknown selection', async () => {
+  it('adds scan quantity, Japanese default, editable language and optional price to the draft and generated post', async () => {
+    const user = userEvent.setup();
+    const recognition = vi.spyOn(camera, 'recognizeCameraImage').mockResolvedValue('OP02-002');
+    render(<SellingPosts catalog={catalog} />);
+    await ready();
+    await user.click(screen.getByRole('button', { name: 'Scan cards' }));
+    fireEvent.change(screen.getByLabelText('Upload an image'), { target: { files: [new File(['photo'], 'card.png', { type: 'image/png' })] } });
+    await user.click(await screen.findByRole('button', { name: 'Select Nami (OP02-002)' }));
+    const choice = screen.getByRole('region', { name: 'Choose printing for Nami' });
+    const quantity = within(choice).getByRole('spinbutton', { name: 'Quantity' });
+    expect(quantity).toHaveValue(1);
+    expect(within(choice).getByRole('combobox', { name: 'Language' })).toHaveValue('JP');
+    expect(within(choice).getByRole('textbox', { name: 'Individual price (optional)' })).toHaveValue('');
+    await user.click(within(choice).getByRole('button', { name: /Select variant Standard/ }));
+    await user.clear(quantity);
+    expect(within(choice).getByRole('button', { name: 'Add to draft' })).toBeDisabled();
+    expect(within(choice).getByRole('alert')).toHaveTextContent('positive whole number');
+    fireEvent.change(quantity, { target: { value: '3' } });
+    await user.selectOptions(within(choice).getByRole('combobox', { name: 'Language' }), 'EN');
+    await user.type(within(choice).getByRole('textbox', { name: 'Individual price (optional)' }), ' PHP 125 ');
+    await user.click(within(choice).getByRole('button', { name: 'Add to draft' }));
+    expect(screen.getByRole('spinbutton', { name: 'Quantity' })).toHaveValue(3);
+    expect(screen.getByRole('combobox', { name: 'Language' })).toHaveValue('EN');
+    expect(screen.getByRole('textbox', { name: 'Individual price (optional)' })).toHaveValue('PHP 125');
+    expect(screen.queryByRole('button', { name: 'Remove Zoro' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Generate post' }));
+    expect((screen.getByLabelText('Post output') as HTMLTextAreaElement).value).toContain('Quantity: 3\nLanguage: English\nPrice: PHP 125');
+    const editor = await editCard(user, 'Nami', 'OP02-002');
+    expect(within(editor).getByRole('combobox', { name: 'Language' })).toHaveValue('EN');
+    expect(within(editor).getByRole('spinbutton', { name: 'Quantity' })).toHaveValue(3);
+    expect(within(editor).getByLabelText('Individual price (optional)')).toHaveValue('PHP 125');
+    await user.selectOptions(within(editor).getByRole('combobox', { name: 'Language' }), 'JP');
+    await saveCard(user);
+    expect(within(editor).getByRole('combobox', { name: 'Language' })).toHaveValue('JP');
+    expect((await readInventory())[0].quantity).toBe(2);
+    recognition.mockRestore();
+  });
+
+  it('groups scanned variants, preserves the draft when collapsed, and requires explicit exact selection', async () => {
     const user = userEvent.setup();
     const variants = parseCatalog('cardId,name,set,variant\nOP01-001,Zoro,Romance Dawn,Foil\nOP01-001,Zoro,Romance Dawn,Standard\nOP01-001,Zoro,Paramount War,Standard', 'variants.csv');
     const recognition = vi.spyOn(camera, 'recognizeCameraImage').mockResolvedValue('OP01-001');
@@ -334,13 +422,17 @@ describe('selling-post editor', { timeout: 15000 }, () => {
     expect(base).toHaveAttribute('aria-expanded', 'true');
     expect(base.closest('li')).toContainElement(choice);
     expect(document.getElementById(base.getAttribute('aria-controls')!)).toContainElement(choice);
-    expect(within(choice).getByRole('heading', { name: 'Choose printing for Zoro' })).toHaveFocus();
-    expect(within(choice).getByRole('button', { name: 'Add to post draft' })).toBeDisabled();
+    expect(within(choice).getByRole('combobox', { name: 'Set' })).toHaveFocus();
+    expect(within(choice).queryByRole('heading')).not.toBeInTheDocument();
+    expect(within(choice).queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument();
+    expect(within(choice).queryByRole('button', { name: 'Use unknown printing' })).not.toBeInTheDocument();
+    expect(within(choice).queryByRole('button', { name: 'Search manually' })).not.toBeInTheDocument();
+    expect(within(choice).getByRole('button', { name: 'Add to draft' })).toBeDisabled();
     expect(within(choice).queryByRole('button', { name: /Select variant/ })).not.toBeInTheDocument();
     await user.selectOptions(within(choice).getByRole('combobox', { name: 'Set' }), 'set:romancedawn');
     expect(within(choice).getByRole('button', { name: /Select variant Foil/ })).toHaveAttribute('aria-pressed', 'false');
     expect(within(choice).getByRole('button', { name: /Select variant Standard/ })).toHaveAttribute('aria-pressed', 'false');
-    await user.click(within(choice).getByRole('button', { name: 'Cancel' }));
+    await user.click(base);
     expect(base).toHaveFocus();
     expect(base).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByRole('region', { name: 'Choose printing for Zoro' })).not.toBeInTheDocument();
@@ -353,35 +445,30 @@ describe('selling-post editor', { timeout: 15000 }, () => {
     expect(base).toHaveFocus();
     await user.click(base);
     choice = screen.getByRole('region', { name: 'Choose printing for Zoro' });
-    await user.click(within(choice).getByRole('button', { name: 'Search manually' }));
+    await user.click(screen.getByRole('searchbox'));
     expect(screen.getByRole('searchbox')).toHaveFocus();
     expect(screen.getByLabelText('Post title (optional)')).toHaveValue('Keep draft');
+    await user.click(base);
     await user.click(base);
     choice = screen.getByRole('region', { name: 'Choose printing for Zoro' });
     await user.selectOptions(within(choice).getByRole('combobox', { name: 'Set' }), 'set:romancedawn');
     await user.click(within(choice).getByRole('button', { name: /Select variant Foil/ }));
-    await user.click(within(choice).getByRole('button', { name: 'Add to post draft' }));
+    await user.click(within(choice).getByRole('button', { name: 'Add to draft' }));
     expect(base).toHaveFocus();
     expect(base).toHaveAttribute('aria-expanded', 'false');
     expect(screen.getByRole('button', { name: 'Remove Zoro' })).toBeInTheDocument();
-    expect(screen.getByText('Variant: Foil')).toBeInTheDocument();
+    expect(within(screen.getByRole('button', { name: 'Remove Zoro' }).closest('li')!).getByRole('button', { name: /Select variant Foil/ })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByLabelText('Post title (optional)')).toHaveValue('Keep draft');
     await user.click(base);
     choice = screen.getByRole('region', { name: 'Choose printing for Zoro' });
     await user.selectOptions(within(choice).getByRole('combobox', { name: 'Set' }), 'set:romancedawn');
     await user.click(within(choice).getByRole('button', { name: /Select variant Foil/ }));
     expect(within(choice).getByRole('button', { name: 'Already selected' })).toBeDisabled();
-    await user.click(within(choice).getByRole('button', { name: 'Use unknown printing' }));
-    await user.click(within(choice).getByRole('button', { name: 'Add to post draft' }));
+    await user.click(within(choice).getByRole('button', { name: /Select variant Standard/ }));
+    await user.click(within(choice).getByRole('button', { name: 'Add to draft' }));
     expect(screen.getAllByRole('button', { name: 'Remove Zoro' })).toHaveLength(2);
-    expect(screen.getByText('Variant: Variant unknown')).toBeInTheDocument();
-    const unknown = screen.getAllByRole('button', { name: 'Edit Zoro (OP01-001)' })[1];
-    await user.click(unknown);
-    const editor = screen.getByRole('dialog', { name: 'Edit Zoro' });
-    expect(within(editor).getByLabelText('Variant')).toHaveValue('');
-    await user.type(within(editor).getByLabelText('Variant'), 'Custom variant');
-    await saveCard(user);
-    expect(screen.getByText('Variant: Custom variant')).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /Select variant Standard/ })).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: /Select variant Standard/ }).filter((button) => button.getAttribute('aria-pressed') === 'true')).toHaveLength(1);
     expect((await posts.readSellingPostData()).history).toEqual([]);
     expect((await readInventory())[0].quantity).toBe(2);
     expect(await readCatalog()).toEqual(catalog);
@@ -435,9 +522,9 @@ describe('selling-post editor', { timeout: 15000 }, () => {
     await user.click(screen.getByRole('button', { name: 'Confirm reviewed cards' }));
     expect(screen.getByRole('button', { name: 'Scan cards' })).toHaveFocus();
     expect(screen.getAllByRole('button', { name: 'Remove Zoro' })).toHaveLength(1);
-    expect(screen.getByText('Quantity: 6')).toBeInTheDocument();
-    expect(screen.getByText('Quantity: 4')).toBeInTheDocument();
-    expect(screen.getByText('Price: PHP 50')).toBeInTheDocument();
+    expect(within(screen.getByRole('button', { name: 'Remove Zoro' }).closest('li')!).getByRole('spinbutton', { name: 'Quantity' })).toHaveValue(6);
+    expect(within(screen.getByRole('button', { name: 'Remove Nami' }).closest('li')!).getByRole('spinbutton', { name: 'Quantity' })).toHaveValue(4);
+    expect(within(screen.getByRole('button', { name: 'Remove Zoro' }).closest('li')!).getByLabelText('Individual price (optional)')).toHaveValue('PHP 50');
     dialog = await editCard(user, 'Nami', 'OP02-002');
     expect(within(dialog).getByLabelText('Individual price (optional)')).toHaveValue('PHP 75');
     await saveCard(user);
@@ -459,8 +546,8 @@ describe('selling-post editor', { timeout: 15000 }, () => {
     await user.click(screen.getByRole('button', { name: 'Multiple cards' }));
     await user.click(screen.getByRole('button', { name: 'Confirm reviewed cards' }));
     expect(screen.getByRole('alert')).toHaveTextContent('Different prices');
-    expect(screen.getByText('Quantity: 1')).toBeInTheDocument();
-    expect(screen.getByText('Price: PHP 50')).toBeInTheDocument();
+    expect(screen.getByRole('spinbutton', { name: 'Quantity' })).toHaveValue(1);
+    expect(screen.getByLabelText('Individual price (optional)')).toHaveValue('PHP 50');
   });
 
   it('surfaces a bulk quantity overflow without changing the post draft', async () => {
@@ -476,7 +563,7 @@ describe('selling-post editor', { timeout: 15000 }, () => {
     await user.click(screen.getByRole('button', { name: 'Multiple cards' }));
     await user.click(screen.getByRole('button', { name: 'Confirm reviewed cards' }));
     expect(screen.getByRole('alert')).toHaveTextContent('combined quantity');
-    expect(screen.getByText(`Quantity: ${Number.MAX_SAFE_INTEGER}`)).toBeInTheDocument();
+    expect(screen.getByRole('spinbutton', { name: 'Quantity' })).toHaveValue(Number.MAX_SAFE_INTEGER);
   });
 
   it('selects multiple owned and unowned cards, edits every field and only explicitly saves history', async () => {
