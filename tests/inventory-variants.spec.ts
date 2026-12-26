@@ -16,7 +16,7 @@ const rows = [
 ];
 
 for (const viewport of [{ width: 375, label: 'mobile' }, { width: 1280, label: 'desktop' }]) {
-  test(`owned variants compare expanded and visible-row layouts at ${viewport.width}px`, async ({ page }, testInfo) => {
+  test(`owned variants compare collapsed, expanded and visible-row layouts at ${viewport.width}px`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width: viewport.width, height: 850 });
     await page.route('**/catalog/one-piece.csv', (route) => route.fulfill({ status: 404 }));
     await page.goto('/');
@@ -38,6 +38,10 @@ for (const viewport of [{ width: 375, label: 'mobile' }, { width: 1280, label: '
     await expect(results).toContainText('5 distinct printings');
     const group = results.getByRole('article').filter({ has: page.locator('.inventory-variants') });
     const toggle = group.getByRole('button', { name: 'Owned variants (4 rows)' });
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(group.getByText('Location: Binder')).not.toBeVisible();
+    await group.screenshot({ path: testInfo.outputPath(`inventory-variants-${viewport.label}-collapsed.png`) });
+    await toggle.click();
     await expect(toggle).toHaveAttribute('aria-expanded', 'true');
     await expect(group.getByText('Romance Dawn', { exact: true })).toHaveCount(3);
     await expect(group.getByText('Paramount War', { exact: true })).toBeVisible();
@@ -60,8 +64,6 @@ for (const viewport of [{ width: 375, label: 'mobile' }, { width: 1280, label: '
     await toggle.click();
     await expect(toggle).toHaveAttribute('aria-expanded', 'false');
     await expect(group.getByText('Location: Binder')).not.toBeVisible();
-    await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur());
-    await group.screenshot({ path: testInfo.outputPath(`inventory-variants-${viewport.label}-collapsed.png`) });
     await toggle.click();
     const edit = group.getByRole('button', { name: /Edit Grouped card inventory row .*Binder/ });
     await edit.click();

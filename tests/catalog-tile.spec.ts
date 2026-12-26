@@ -43,11 +43,15 @@ for (const viewport of [{ width: 320, height: 800, label: 'narrow-mobile' }, { w
         const button = element.querySelector('.catalog-add-icon')!.getBoundingClientRect();
         return { width: button.width, height: button.height, inset: art.right - button.right, bottom: art.bottom - button.bottom };
       });
-      expect(position).toEqual({ width: 44, height: 44, inset: 8, bottom: 8 });
+      expect(position).toEqual({ width: 44, height: 44, inset: viewport.width <= 700 ? 4 : 8, bottom: viewport.width <= 700 ? 4 : 8 });
     }
     const heights = await grid.getByRole('article').evaluateAll((tiles) => tiles.map((tile) => ({ height: tile.getBoundingClientRect().height, y: tile.getBoundingClientRect().y })));
-    expect(new Set(heights.map((tile) => tile.height)).size, JSON.stringify(heights)).toBe(1);
-    expect(heights[0].height).toBeGreaterThanOrEqual(260);
+    if (viewport.width <= 700) {
+      const byRow = new Map<number, number[]>();
+      for (const tile of heights) byRow.set(tile.y, [...(byRow.get(tile.y) || []), tile.height]);
+      for (const row of byRow.values()) expect(new Set(row).size).toBe(1);
+    } else expect(new Set(heights.map((tile) => tile.height)).size, JSON.stringify(heights)).toBe(1);
+    expect(heights[0].height).toBeGreaterThanOrEqual(viewport.width <= 700 ? 180 : 260);
     await expect(light.getByText('2 printings · View artwork')).toBeVisible();
     const nameStyle = await dark.getByRole('heading', { name: longName }).evaluate((heading) => ({ clamp: getComputedStyle(heading).webkitLineClamp, title: heading.getAttribute('title'), text: heading.textContent }));
     expect(nameStyle).toEqual({ clamp: '2', title: longName, text: longName });
@@ -56,7 +60,8 @@ for (const viewport of [{ width: 320, height: 800, label: 'narrow-mobile' }, { w
     await expect(details).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(light.getByRole('button', { name: /View details/ })).toBeFocused();
-    await light.getByRole('button', { name: /View details/ }).click();
+    if (viewport.width <= 700) await light.locator('.card-art-open').click({ position: { x: 15, y: 15 } });
+    else await light.getByRole('button', { name: /View details/ }).click();
     await expect(details).toBeVisible();
     await page.keyboard.press('Escape');
     await plus(light).focus();
@@ -85,7 +90,8 @@ for (const viewport of [{ width: 320, height: 800, label: 'narrow-mobile' }, { w
     await expect(toast.locator('..')).toHaveCSS('position', 'fixed');
     await expect(dark.getByText('1 owned')).toBeVisible();
     await expect(dark.getByRole('heading', { name: longName })).toBeVisible();
-    await dark.getByRole('button', { name: /View details/ }).click();
+    if (viewport.width <= 700) await dark.locator('.card-art-open').click({ position: { x: 15, y: 15 } });
+    else await dark.getByRole('button', { name: /View details/ }).click();
     await expect(page.getByRole('dialog', { name: longName, exact: true }).getByRole('heading', { name: longName })).toBeVisible();
     await page.keyboard.press('Escape');
 

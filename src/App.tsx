@@ -36,7 +36,7 @@ type ManualPrefill = { name: string; cardId?: string; language?: string; scanned
 const publicCatalogFile = 'one-piece.csv';
 const publicCatalogSource = `public:${publicCatalogFile}`;
 const publicCatalogUrl = `${import.meta.env.BASE_URL}catalog/${publicCatalogFile}`;
-const pageSize = 48;
+const catalogPageSize = (width: number) => width <= 700 ? 24 : 48;
 const inventorySaveMessage = 'Saved to inventory on this browser.';
 const inventoryToastDuration = 4000;
 const storedLanguage = (value?: string) => value === 'EN' ? 'English' : value === 'JP' ? 'Japanese' : value;
@@ -359,7 +359,9 @@ function App() {
   const [inventoryQuery, setInventoryQuery] = useState('');
   const [inventoryFilters, setInventoryFilters] = useState({ set: '', language: '', variant: '', location: '' });
   const [publicLoading, setPublicLoading] = useState(false);
-  const [visibleLimit, setVisibleLimit] = useState(pageSize);
+  const [mobileCatalog, setMobileCatalog] = useState(() => window.matchMedia?.('(max-width: 700px)').matches ?? window.innerWidth <= 700);
+  const [catalogPage, setCatalogPage] = useState(() => catalogPageSize(window.innerWidth));
+  const [visibleLimit, setVisibleLimit] = useState(() => catalogPageSize(window.innerWidth));
   const catalogRequest = useRef(0);
   const catalogRef = useRef<Catalog | undefined>(catalog);
   const detailTrigger = useRef<HTMLButtonElement | null>(null);
@@ -374,6 +376,14 @@ function App() {
   const modalOpen = Boolean(detail || selected || manual || editing || postEditing);
 
   useEffect(() => { catalogRef.current = catalog; }, [catalog]);
+
+  useEffect(() => {
+    const media = window.matchMedia?.('(max-width: 700px)');
+    if (!media) return;
+    const update = () => { setMobileCatalog(media.matches); setCatalogPage(catalogPageSize(window.innerWidth)); setVisibleLimit((limit) => limit === 24 || limit === 48 ? catalogPageSize(window.innerWidth) : limit); };
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, []);
 
   useEffect(() => {
     if (!inventoryToast) return;
@@ -529,7 +539,7 @@ function App() {
   function clearFilters() {
     if (view === 'catalog') { setCatalogSet(''); setCatalogVariant(''); }
     else setInventoryFilters({ set: '', language: '', variant: '', location: '' });
-    setVisibleLimit(pageSize);
+    setVisibleLimit(catalogPage);
   }
 
   function changeView(next: 'catalog' | 'inventory' | 'posts' | 'decks') {
@@ -549,7 +559,7 @@ function App() {
   function changeCatalogFilter(value: string, type: 'set' | 'variant') {
     if (type === 'set') setCatalogSet(value);
     else setCatalogVariant(value);
-    setVisibleLimit(pageSize);
+    setVisibleLimit(catalogPage);
   }
 
   function openDetail(printing: Printing, trigger: HTMLButtonElement) {
@@ -627,7 +637,7 @@ function App() {
         {postsMounted && <div hidden={view !== 'posts'}><SellingPosts catalog={catalog} queuedPrintings={queuedPostPrintings} onQueued={(id) => setQueuedPostPrintings((current) => current.filter((printing) => printing.id !== id))} onDetails={openDetail} active={view === 'posts'} onModalChange={setPostEditing} /></div>}
         {view === 'decks' ? <Decks catalog={catalog} inventory={inventory} /> : view !== 'posts' && <div className="content-layout">
           {view === 'catalog' ? <div className="catalog-panels"><section className="panel catalog-panel" aria-labelledby="catalog-heading"><div className="panel-heading"><div><h2 id="catalog-heading">Explore the catalog</h2></div><span className="panel-index" aria-hidden="true">01</span></div>
-            <div className="catalog-picker-search"><CardPicker catalog={catalog} query={query} onQueryChange={(value) => { setQuery(value); setVisibleLimit(pageSize); }} onSelect={addPost} searchLabel="Search by name or card ID" placeholder="Try Luffy or OP01-001" showResults={false} /></div>
+            <div className="catalog-picker-search"><CardPicker catalog={catalog} query={query} onQueryChange={(value) => { setQuery(value); setVisibleLimit(catalogPage); }} onSelect={addPost} searchLabel="Search by name or card ID" placeholder="Try Luffy or OP01-001" showResults={false} /></div>
           </section><section className="panel catalog-tools-panel" aria-labelledby="catalog-tools-heading"><h2 id="catalog-tools-heading">Catalog tools</h2>
             <ScanCards catalog={catalog} open={cameraOpen} onOpenChange={setCameraOpen} id="camera-entry-content" disclosure groupMatches catalogWorkflow showLanguage onSingleSelect={scanPrinting} onScanManual={scanManual} onReviewConfirm={saveReviewed} />
             <div className="catalog-tools"><button type="button" className="catalog-tools-toggle secondary" aria-expanded={catalogToolsExpanded} aria-controls="catalog-tools-content" onClick={() => setCatalogToolsOpen(!catalogToolsExpanded)}><Icon name="upload" /><span>Import / refresh catalog</span><span className="catalog-tools-indicator" aria-hidden="true">{catalogToolsExpanded ? '−' : '+'}</span></button>
@@ -643,8 +653,8 @@ function App() {
                 if (!group) return null;
                 const all = galleryPrintings(group.printing, catalog?.printings || []);
                 const rows = [...new Map(all.flatMap((printing) => printingInventory(inventory, printing)).map((row) => [row.id, row])).values()];
-                return <CardTile printing={group.printing} rows={rows.length ? rows : undefined} groupCount={all.length} showSetWithVariant showDetailsButton={false} onDetails={openDetail} artworkAction={<button type="button" className="catalog-add-icon" title="Add to inventory" aria-label={`Add ${group.printing.name} ${printingLabel(group.printing)} to inventory`} aria-description={all.length > 1 ? 'Choose an exact printing before saving.' : undefined} onClick={(event) => addPrinting(group.printing, event.currentTarget, emptyDetails, all.length > 1 ? all : undefined)}><Icon name="plus" /></button>} />;
-              }} /></div>{groups.length > visibleLimit && <div className="load-more"><button type="button" className="secondary" onClick={() => setVisibleLimit(visibleLimit + pageSize)}>Show more cards ({Math.min(visibleLimit, groups.length)} of {groups.length})</button></div>}</>}
+                return <CardTile printing={group.printing} rows={rows.length ? rows : undefined} groupCount={all.length} catalogMobile={mobileCatalog} showSetWithVariant showDetailsButton={false} onDetails={openDetail} artworkAction={<button type="button" className="catalog-add-icon" title="Add to inventory" aria-label={`Add ${group.printing.name} ${printingLabel(group.printing)} to inventory`} aria-description={all.length > 1 ? 'Choose an exact printing before saving.' : undefined} onClick={(event) => addPrinting(group.printing, event.currentTarget, emptyDetails, all.length > 1 ? all : undefined)}><Icon name="plus" /></button>} />;
+              }} /></div>{groups.length > visibleLimit && <div className="load-more"><button type="button" className="secondary" onClick={(event) => { const button = event.currentTarget; const before = button.getBoundingClientRect().top; setVisibleLimit(visibleLimit + catalogPage); requestAnimationFrame(() => { if (button.isConnected) { const delta = button.getBoundingClientRect().top - before; if (delta) window.scrollBy(0, delta); button.focus({ preventScroll: true }); } }); }}>Show more cards ({Math.min(visibleLimit, groups.length)} of {groups.length})</button></div>}</>}
             </ResultsSection> : <ResultsSection label="Owned cards" className="results-section" title="Owned cards" eyebrow="Your vault" count={<><strong>{ownedResults.length}</strong> / {inventory.length} rows · {total} copies · {distinct} distinct printings</>} empty={!ownedResults.length ? { title: inventory.length ? 'No matching owned cards' : 'No cards owned yet', description: inventory.length ? 'Try a different search or clear your filters.' : 'Add from the catalog or use manual entry.', icon: <Icon name={inventory.length ? 'search' : 'inventory'} /> } : undefined}>{ownedResults.length > 0 && <div className="cards inventory-cards">{ownedGroups.map((group) => {
               const row = group.rows[0];
               const grouped = group.rows.length > 1;

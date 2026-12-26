@@ -217,7 +217,7 @@ for (const viewport of [{ width: 375, height: 760 }, { width: 1280, height: 800 
     const search = page.getByRole('searchbox');
     await search.fill('OP16-015');
     const trigger = page.getByRole('button', { name: 'View details for Monkey.D.Luffy (OP16-015, Variant p1)' });
-    await trigger.click();
+    await page.getByRole('article').first().locator('.card-art-open').click({ position: { x: 15, y: 15 } });
     const dialog = page.getByRole('dialog', { name: 'Monkey.D.Luffy', exact: true });
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole('heading', { name: 'Monkey.D.Luffy' })).toBeFocused();
@@ -337,7 +337,7 @@ test('multicolor details use one split circle with readable names on mobile', as
   await expect(page.getByText('No catalog loaded')).toBeVisible();
   const csv = 'cardId,name,color1,color2\nX,Multicolor,Red,Green\nY,Black card,Black,';
   await page.getByLabel('Import catalog CSV').setInputFiles({ name: 'colors.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
-  await page.getByRole('button', { name: 'View details for Multicolor (X, Unknown printing)' }).click();
+  await page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Multicolor', includeHidden: true }) }).locator('.card-art-open').click({ position: { x: 15, y: 15 } });
   const dialog = page.getByRole('dialog');
   const names = dialog.getByText('Red / Green');
   await expect(names).toBeVisible();
@@ -357,7 +357,7 @@ test('multicolor details use one split circle with readable names on mobile', as
   expect(right?.width).toBe(6);
   expect((left?.x ?? 0) + (left?.width ?? 0)).toBe(right?.x);
   await dialog.getByRole('button', { name: 'Close' }).click();
-  await page.getByRole('button', { name: 'View details for Black card (Y, Unknown printing)' }).click();
+  await page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Black card', includeHidden: true }) }).locator('.card-art-open').click({ position: { x: 15, y: 15 } });
   await expect(dialog.getByText('Black', { exact: true })).toBeVisible();
   await expect(dialog.locator('.detail-color-swatch')).toHaveCSS('border-color', 'rgb(160, 174, 195)');
   await expect(dialog.locator('.detail-color-swatch > span')).toHaveCSS('background-color', 'rgb(17, 24, 39)');
@@ -371,7 +371,7 @@ for (const viewport of [{ width: 375, height: 480 }, { width: 800, height: 480 }
     await page.getByLabel('Import catalog CSV').setInputFiles('src/fixtures/catalog.csv');
     await page.getByRole('searchbox').fill('OP16-015');
     const trigger = page.getByRole('button', { name: 'View details for Monkey.D.Luffy (OP16-015, Variant p1)' });
-    await trigger.click();
+    await page.getByRole('article').first().locator('.card-art-open').click({ position: { x: 15, y: 15 } });
     const dialog = page.getByRole('dialog', { name: 'Monkey.D.Luffy' });
     const close = dialog.getByRole('button', { name: 'Close' });
     const bounds = await dialog.boundingBox();

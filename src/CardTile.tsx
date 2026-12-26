@@ -24,12 +24,13 @@ type CardTileProps = {
   showSetWithId?: boolean;
   showSetWithVariant?: boolean;
   showInventory?: boolean;
+  catalogMobile?: boolean;
 };
 
-export default function CardTile({ printing, rows, groupCount, onDetails, detailsLabel, detailsText = 'Details', showDetailsButton = true, leadingActions, actions, artworkAction, extra, inventoryGroup, onInventoryEdit, onInventoryRemove, compact = false, showSetWithId = false, showSetWithVariant = false, showInventory = false }: CardTileProps) {
+export default function CardTile({ printing, rows, groupCount, onDetails, detailsLabel, detailsText = 'Details', showDetailsButton = true, leadingActions, actions, artworkAction, extra, inventoryGroup, onInventoryEdit, onInventoryRemove, compact = false, showSetWithId = false, showSetWithVariant = false, showInventory = false, catalogMobile = false }: CardTileProps) {
   const detailsButton = useRef<HTMLButtonElement>(null);
   const variantsId = useId();
-  const [expanded, setExpanded] = useState(true);
+  const [expanded, setExpanded] = useState(false);
   const owned = rows?.reduce((sum, row) => sum + row.quantity, 0);
   const grouped = Boolean(inventoryGroup && inventoryGroup.rows.length > 1);
   const label = detailsLabel || `View details for ${printing.name} (${printing.cardId || 'card ID unknown'}, ${printingLabel(printing)})`;
@@ -38,14 +39,15 @@ export default function CardTile({ printing, rows, groupCount, onDetails, detail
   const variant = <>{showSetWithVariant && `${displaySet(printing) || 'Set unknown'} · `}{printingLabel(printing)}{printing.origin === 'manual' && ' · Custom entry'}</>;
   const summary = compact ? <><span className="card-title">{name}{owned !== undefined && <span className="badge">{rows?.length === 1 && showInventory ? `Qty: ${owned}` : `${owned} owned`}</span>}</span><span className="card-id">{id}</span><span className="card-printing">{variant}</span></> : <><div className="card-title">{name}{owned !== undefined && <span className="badge">{rows?.length === 1 && showInventory ? `Qty: ${owned}` : `${owned} owned`}</span>}</div><p className="card-id">{id}</p>{!grouped && <p>{variant}</p>}</>;
 
-  return <article className={`card${groupCount && groupCount > 1 ? ' card-grouped' : ''}${compact ? ' card-compact' : ''}${grouped ? ' inventory-grouped' : ''}`}>
+  return <article className={`card${groupCount && groupCount > 1 ? ' card-grouped' : ''}${compact ? ' card-compact' : ''}${grouped ? ' inventory-grouped' : ''}${catalogMobile ? ' catalog-mobile-tile' : ''}`}>
     {artworkAction ? <div className="card-art-area">
       <CardArtwork printing={printing} onOpen={onDetails ? () => { if (detailsButton.current) onDetails(printing, detailsButton.current); } : undefined} />
       {artworkAction}
     </div> : <CardArtwork printing={printing} onOpen={onDetails ? () => { if (detailsButton.current) onDetails(printing, detailsButton.current); } : undefined} />}
     <div className="card-body">
       {compact && onDetails ? <button ref={detailsButton} type="button" className="card-compact-details" aria-label={label} onClick={(event) => onDetails(printing, event.currentTarget)}><span className="card-compact-summary">{summary}</span><span className="card-compact-details-label">{detailsText}</span></button> : summary}
-      {groupCount && groupCount > 1 && <p>{groupCount} printings · View artwork</p>}
+      {groupCount && groupCount > 1 && <p className="catalog-variants-count">{groupCount} printings · View artwork</p>}
+      {catalogMobile && groupCount === 1 && <p className="catalog-mobile-variant">{printingLabel(printing)}</p>}
       {grouped && inventoryGroup ? <div className="inventory-variants">
         <button type="button" className="secondary inventory-variants-toggle" aria-expanded={expanded} aria-controls={variantsId} onClick={() => setExpanded(!expanded)}><span>Owned variants ({inventoryGroup.rows.length} rows)</span><span aria-hidden="true">{expanded ? '−' : '+'}</span></button>
         <ul id={variantsId} aria-label="Owned variants" hidden={!expanded}>{inventoryGroup.rows.map((row) => <li key={row.id}>

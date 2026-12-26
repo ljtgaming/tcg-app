@@ -896,7 +896,8 @@ describe('first inventory flow', () => {
 
     await user.selectOptions(variant, 'Variant p1');
     expect(screen.getAllByRole('article')).toHaveLength(1);
-    expect(screen.getByRole('button', { name: 'Owned variants (2 rows)' })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('button', { name: 'Owned variants (2 rows)' })).toHaveAttribute('aria-expanded', 'false');
+    await user.click(screen.getByRole('button', { name: 'Owned variants (2 rows)' }));
     expect(screen.getByText('Qty: 2')).toBeInTheDocument();
     expect(screen.getByText('Qty: 3')).toBeInTheDocument();
     expect(screen.queryByText('Qty: 4')).not.toBeInTheDocument();
@@ -940,6 +941,9 @@ describe('first inventory flow', () => {
     expect(screen.getByRole('region', { name: 'Owned cards' })).toHaveTextContent('6 / 6 rows');
     expect(screen.getByRole('region', { name: 'Owned cards' })).toHaveTextContent('5 distinct printings');
     const toggle = screen.getByRole('button', { name: 'Owned variants (4 rows)' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByText('Location: Binder')).not.toBeVisible();
+    await user.click(toggle);
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
     expect(screen.queryByText('Set unknown')).not.toBeInTheDocument();
     expect(screen.getByText('Location: Binder')).toBeInTheDocument();

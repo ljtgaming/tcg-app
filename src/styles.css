@@ -375,10 +375,33 @@ fieldset input { margin: 0; accent-color: var(--accent); }
   .entry-footer { padding: 1rem; }
   .form-grid { grid-template-columns: 1fr; }
 }
-@media (max-width: 360px) {
+@media (max-width: 359px) {
   .workspace-stats { gap: .35rem; }
   .cards { grid-template-columns: 1fr; }
-  .catalog-picker-results .card-picker-results { grid-template-columns: 1fr; }
+  .catalog-picker-results .card-picker-results { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 360px) and (max-width: 700px) {
+  .catalog-picker-results .card-picker-results { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; }
+}
+@media (max-width: 700px) {
+  .catalog-picker-results .card-picker-results > li > .catalog-mobile-tile { min-height: 0; }
+  .catalog-mobile-tile .card-art { height: auto; aspect-ratio: 3 / 4; }
+  .catalog-mobile-tile .card-art img { padding: 0; }
+  .catalog-mobile-tile .card-body { padding: .3rem .35rem; }
+  .catalog-mobile-tile .card-title h3 { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .catalog-mobile-tile .card-body { min-height: 38px; }
+  .catalog-mobile-tile .card-title { position: static; min-width: 0; }
+  .catalog-mobile-tile .card-title .badge { position: absolute; z-index: 3; top: .25rem; left: .25rem; font-size: .6rem; padding: .1rem .2rem; pointer-events: none; }
+  .catalog-mobile-tile .card-id { margin: 0; font-size: .65rem; line-height: 1.25; }
+  .catalog-mobile-tile .card-body > p:not(.card-id):not(.catalog-variants-count):not(.catalog-mobile-variant) { display: none; }
+  .catalog-mobile-tile .catalog-mobile-variant { margin: .15rem 0 0; font-size: .58rem; line-height: 1.2; }
+  .catalog-mobile-tile .catalog-variants-count { font-size: .58rem; }
+  .catalog-mobile-tile .catalog-variants-count { margin: .15rem 0 0; font-size: .58rem; line-height: 1.2; }
+  .catalog-mobile-tile .card-actions { padding: 0; }
+  .catalog-mobile-tile .card-art-area .catalog-add-icon { right: .25rem; bottom: .25rem; }
+  .catalog-mobile-tile .card-art-area .card-art-fallback { left: 0; top: .3rem; width: 100%; font-size: .5rem; }
+  .catalog-mobile-tile .card-art-area .card-art-fallback > span { max-width: 100%; text-align: center; overflow-wrap: normal; }
+  .catalog-mobile-tile .card-art-area .card-art-source { left: .2rem; max-width: calc(100% - 52px); font-size: .55rem; }
 }
 @media (max-width: 480px) {
   .brand > div { display: none; }
