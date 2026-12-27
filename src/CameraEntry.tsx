@@ -106,7 +106,7 @@ export default function CameraEntry({ catalog, onSelect, onScanManual, onSingleR
   return <section className="camera-entry panel" aria-labelledby={heading}>
     <h2 id={heading}>Camera-assisted entry</h2>
     <p>Capture or upload one card to suggest possible catalog matches. Recognition runs on this device; photos are not uploaded. The scanner focuses on the card ID and can use Japanese names when supplied in the catalog.</p>
-    <p className="camera-entry-hint">Keep the card ID and name visible and in focus. You must confirm an exact printing before adding to {destinationText}.</p>
+    <p className="camera-entry-hint">Keep the card ID and name visible and in focus. {catalogWorkflow ? 'Choose an exact printing before saving to inventory.' : `You must confirm an exact printing before adding to ${destinationText}.`}</p>
     <div className="camera-entry-actions">
       <CameraPhotoActions onFile={select} />
     </div>
@@ -124,7 +124,7 @@ export default function CameraEntry({ catalog, onSelect, onScanManual, onSingleR
     {result && <div className="camera-entry-results" aria-live="polite">
       <h3>Possible catalog matches</h3>
       {result.matches.length ? <>
-        <p className="camera-entry-hint">{baseMatches ? destination === 'post' ? 'Select a base card to choose its set and variant for this post draft.' : catalogWorkflow ? 'Select a base card to inspect its printing. A scan is a suggestion, not a confirmed printing.' : 'Select a base card to open Manual entry and choose its set and variant.' : result.matches.length > 1 ? 'More than one printing may match. Select the exact set and variant, or use the manual option if unsure.' : 'Verify this is the exact set and variant before continuing.'}</p>
+        <p className="camera-entry-hint">{baseMatches ? destination === 'post' ? 'Select a base card to choose its set and artwork for this post draft.' : catalogWorkflow ? 'Select a base card to inspect its printing. A scan is a suggestion, not a confirmed printing.' : 'Select a base card to open Manual entry and choose its set and artwork.' : result.matches.length > 1 ? 'More than one printing may match. Select the exact set and artwork, or use the manual option if unsure.' : 'Verify this is the exact set and artwork before continuing.'}</p>
         {!baseMatches && result.matches.length > 1 && <p className="camera-entry-hint">{guidance}</p>}
         <ul>{baseMatches ? baseMatches.map(({ printing, match, printings }, index) => <li key={printing.id}>
           <button type="button" className={renderGroupedMatch ? 'secondary camera-entry-match-toggle' : 'secondary'} aria-label={`Select ${printing.name} (${printing.cardId || 'card ID unknown'})`} aria-expanded={renderGroupedMatch ? expandedMatchId === printing.id : undefined} aria-controls={renderGroupedMatch ? `${heading}-match-${index}` : undefined} onClick={(event) => {
@@ -144,7 +144,8 @@ export default function CameraEntry({ catalog, onSelect, onScanManual, onSingleR
           <small>{match === 'id' ? 'Matched card ID' : match === 'japanese' ? 'Matched Japanese card name' : 'Matched card name'}</small>
           {renderMatchInfo?.(printing)}
         </li>)}</ul>
-      </> : <p>No clear catalog match. Try another photo or enter the card manually; nothing was added to {destinationText}.</p>}
+      </> : <p>{catalogWorkflow && catalog?.printings.length ? 'No clear catalog match. Try another photo or search Manual entry for a listed card; nothing was added to inventory.' : `No clear catalog match. Try another photo or enter the card manually; nothing was added to ${destinationText}.`}</p>}
+      {catalogWorkflow && catalog?.printings.length && !result.matches.length && <p className="camera-entry-hint">If the card is missing from the catalog, refresh or import it in Catalog tools.</p>}
       {result.text.trim() && <details className="camera-entry-text"><summary>Recognized text</summary><pre>{result.text}</pre></details>}
     </div>}
     {catalogWorkflow && (error || (result && !result.matches.length)) && <button type="button" className="secondary" onClick={(event) => onScanManual?.(evidence(), event.currentTarget)}>Manual entry from scan</button>}

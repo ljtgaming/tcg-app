@@ -9,12 +9,12 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('editing and confirmed removal preserve the rest of the inventory', async ({ page }) => {
+  await page.getByRole('button', { name: 'My Inventory (0)' }).click();
   await page.getByRole('button', { name: 'Manual entry' }).click();
   await page.getByLabel('Card name', { exact: true }).fill('Editable card');
-  await page.getByRole('button', { name: 'Continue to quantity' }).click();
   await page.getByRole('button', { name: 'Save to inventory' }).click();
   await page.getByRole('button', { name: 'My Inventory (1)' }).click();
-  await page.getByRole('button', { name: /Edit Editable card|Edit/ }).first().click();
+  await page.getByRole('button', { name: 'Edit Editable card inventory row' }).click();
   const edit = page.getByRole('dialog', { name: /Edit/ });
   await edit.getByLabel('Quantity').fill('3');
   await edit.getByLabel('Storage location').fill('Binder');
@@ -23,11 +23,11 @@ test('editing and confirmed removal preserve the rest of the inventory', async (
   await page.reload();
   await page.getByRole('button', { name: 'My Inventory (3)' }).click();
   await expect(page.getByText('Location: Binder')).toBeVisible();
-  await page.getByRole('button', { name: /Remove Editable card|Remove/ }).first().click();
+  await page.getByRole('button', { name: 'Remove Editable card inventory row' }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.getByRole('dialog').getByRole('button', { name: /Cancel|Close/ }).click();
   await expect(page.getByText('Qty: 3')).toBeVisible();
-  await page.getByRole('button', { name: /Remove Editable card|Remove/ }).first().click();
+  await page.getByRole('button', { name: 'Remove Editable card inventory row' }).click();
   await page.getByRole('dialog').getByRole('button', { name: /Remove|Delete|Confirm/ }).click();
   await expect(page.getByText('No cards owned yet')).toBeVisible();
 });
@@ -55,9 +55,9 @@ test('selling posts remain available without owned cards and history is explicit
 });
 
 test('inventory backup is visible and malformed imports preserve owned data', async ({ page }) => {
+  await page.getByRole('button', { name: 'My Inventory (0)' }).click();
   await page.getByRole('button', { name: 'Manual entry' }).click();
   await page.getByLabel('Card name', { exact: true }).fill('Backup card');
-  await page.getByRole('button', { name: 'Continue to quantity' }).click();
   await page.getByRole('button', { name: 'Save to inventory' }).click();
   await page.getByRole('button', { name: 'My Inventory (1)' }).click();
   await page.getByRole('button', { name: 'Inventory backup and restore' }).click();
@@ -72,9 +72,9 @@ test('inventory backup is visible and malformed imports preserve owned data', as
 });
 
 test('an exported inventory can be previewed and restored after removal', async ({ page }) => {
+  await page.getByRole('button', { name: 'My Inventory (0)' }).click();
   await page.getByRole('button', { name: 'Manual entry' }).click();
   await page.getByLabel('Card name', { exact: true }).fill('Roundtrip card');
-  await page.getByRole('button', { name: 'Continue to quantity' }).click();
   await page.getByLabel('Quantity').fill('4');
   await page.getByRole('button', { name: 'Save to inventory' }).click();
   await page.getByRole('button', { name: 'My Inventory (4)' }).click();
@@ -102,8 +102,8 @@ test('public catalog printing aliases survive an inventory download and restore'
   await page.unroute('**/catalog/one-piece.csv');
   await page.reload();
   await page.getByRole('searchbox').fill('EB01-009');
-  await page.getByRole('button', { name: 'Add Just Shut Up and Come with Us!!!! Variant p1 to inventory' }).click();
-  await page.getByRole('radio', { name: 'Confirm this exact printing' }).check();
+  await page.getByRole('button', { name: 'Add Just Shut Up and Come with Us!!!! Artwork p1 to inventory' }).click();
+  await page.getByRole('button', { name: /^Select artwork Artwork p1/ }).click();
   await page.getByRole('button', { name: 'Save to inventory' }).click();
   await page.getByRole('button', { name: 'My Inventory (1)' }).click();
   await page.getByRole('button', { name: 'Inventory backup and restore' }).click();

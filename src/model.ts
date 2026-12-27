@@ -36,13 +36,12 @@ export type InventoryRow = {
   printing: Printing;
   quantity: number;
   language?: string;
-  condition?: string;
   finish?: string;
   location?: string;
   notes?: string;
 };
 
-export type TrackedDetails = Pick<InventoryRow, 'language' | 'condition' | 'finish' | 'location' | 'notes'>;
+export type TrackedDetails = Pick<InventoryRow, 'language' | 'finish' | 'location' | 'notes'>;
 
 export type Catalog = {
   printings: Printing[];
@@ -133,8 +132,14 @@ export function positiveQuantity(value: string | number): number | undefined {
 }
 
 export function matchingDetails(left: TrackedDetails, right: TrackedDetails): boolean {
-  return (['language', 'condition', 'finish', 'location', 'notes'] as const)
+  return (['language', 'finish', 'location', 'notes'] as const)
     .every((key) => (left[key] || '') === (right[key] || ''));
+}
+
+export function withoutLegacyCondition<T extends object>(row: T): T {
+  const cleaned = { ...row };
+  if ('condition' in cleaned) delete cleaned.condition;
+  return cleaned;
 }
 
 export function samePrinting(left: Printing, right: Printing): boolean {
@@ -154,17 +159,27 @@ export function addToInventory(rows: InventoryRow[], printing: Printing, quantit
     return rows.map((row) => row.id === existingId ? { ...row, quantity: sum } : row);
   }
   if (matches.length && !separate) throw new Error('Choose whether to increase the existing row or create a separate row.');
-  return [...rows, { id: newId('inventory'), printing, quantity, ...details }];
+  return [...rows, { id: newId('inventory'), printing, quantity, ...withoutLegacyCondition(details) }];
 }
 
 export function editInventoryRow(rows: InventoryRow[], id: string, quantity: number, details: TrackedDetails): InventoryRow[] {
   if (!positiveQuantity(quantity)) throw new Error('Quantity must be a positive whole number.');
   if (!rows.some((row) => row.id === id)) throw new Error('The selected inventory row no longer exists.');
   return rows.map((row) => row.id === id ? {
-    ...row, quantity,
-    language: optional(details.language), condition: optional(details.condition), finish: optional(details.finish),
+    ...withoutLegacyCondition(row), quantity,
+    language: optional(details.language), finish: optional(details.finish),
     location: optional(details.location), notes: optional(details.notes),
   } : row);
+}
+
+export function changeInventoryQuantity(rows: InventoryRow[], id: string, delta: -1 | 1): InventoryRow[] {
+  const row = rows.find((item) => item.id === id);
+  if (!row) throw new Error('The selected inventory row no longer exists.');
+  if (delta !== -1 && delta !== 1) throw new Error('Quantity can only change by one copy at a time.');
+  if (delta === -1 && row.quantity === 1) throw new Error('Use Remove to delete the last copy.');
+  const quantity = row.quantity + delta;
+  if (!positiveQuantity(quantity)) throw new Error('The resulting quantity is too large.');
+  return rows.map((item) => item.id === id ? { ...item, quantity } : item);
 }
 
 export function removeInventoryRow(rows: InventoryRow[], id: string): InventoryRow[] {
@@ -199,7 +214,7 @@ export function printingVariantLabel(printing: Printing): string | undefined {
   const explicit = printing.variantLabel || printing.sourceVariantId;
   if (explicit && /^(standard|base)$/i.test(explicit)) return 'Standard';
   if (printing.variantLabel) return printing.variantLabel;
-  if (printing.sourceVariantId) return `Variant ${printing.sourceVariantId}`;
+  if (printing.sourceVariantId) return `Artwork ${printing.sourceVariantId}`;
   const explicitBase = (id: string) => id.startsWith('catalog:') && id.endsWith(',"base",""]');
   return printing.origin === 'catalog' && (explicitBase(printing.id) || printing.legacyIds?.some(explicitBase)) ? 'Standard' : undefined;
 }
@@ -207,5 +222,5 @@ export function printingVariantLabel(printing: Printing): string | undefined {
 export function printingLabel(printing: Printing): string {
   const variant = printingVariantLabel(printing);
   if (!printing.known) return variant ? `Unknown printing · ${variant}` : 'Unknown printing';
-  return variant || 'Variant not specified';
+  return variant || 'Artwork not specified';
 }

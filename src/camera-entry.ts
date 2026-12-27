@@ -143,7 +143,12 @@ export function findCameraMatches(catalog: Catalog | undefined, text: string): C
 
 export function cameraBaseMatches(matches: CameraMatch[]): CameraBaseMatch[] {
   const groups = new Map<string, CameraBaseMatch>();
-  const rank = (printing: Printing) => printing.sourceVariantId === 'base' || (printing.sourceCardId === printing.cardId && !printing.sourceVariantId && !printing.variantLabel) ? 0 : !printing.sourceVariantId && !printing.variantLabel ? 1 : 2;
+  const rank = (printing: Printing) => {
+    if (printing.sourceVariantId && /^(base|standard)$/i.test(printing.sourceVariantId) || printing.id.startsWith('catalog:') && printing.id.endsWith(',"base",""]')) return 0;
+    if (printing.cardId && printing.sourceCardId === printing.cardId && !printing.sourceVariantId && !printing.variantLabel) return 1;
+    if (printing.variantLabel && /^(base|standard)$/i.test(printing.variantLabel)) return 2;
+    return !printing.sourceVariantId && !printing.variantLabel ? 3 : 4;
+  };
   for (const match of matches) {
     const { printing } = match;
     const name = normalize(printing.name);

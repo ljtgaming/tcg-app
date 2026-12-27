@@ -1,5 +1,5 @@
 import type { CardText, InventoryRow, Printing } from './model';
-import { matchingDetails } from './model';
+import { matchingDetails, withoutLegacyCondition } from './model';
 
 export const inventoryBackupVersion = 1;
 export const inventoryBackupLastExportKey = 'tcg-inventory:last-export';
@@ -132,12 +132,12 @@ function readRow(value: unknown, at: string): InventoryRow {
   const data = object(value, at);
   keys(data, rowKeys, at);
   if (typeof data.quantity !== 'number' || !Number.isSafeInteger(data.quantity) || data.quantity <= 0) throw new Error(`${at}.quantity must be a positive safe whole number.`);
+  optionalString(data.condition, `${at}.condition`);
   return {
     id: requiredString(data.id, `${at}.id`),
     printing: readPrinting(data.printing, `${at}.printing`),
     quantity: data.quantity,
     language: optionalString(data.language, `${at}.language`),
-    condition: optionalString(data.condition, `${at}.condition`),
     finish: optionalString(data.finish, `${at}.finish`),
     location: optionalString(data.location, `${at}.location`),
     notes: optionalString(data.notes, `${at}.notes`),
@@ -171,7 +171,7 @@ export function parseInventoryBackup(text: string): InventoryBackup {
 }
 
 export function createInventoryBackup(rows: InventoryRow[], exportedAt = new Date().toISOString()): InventoryBackup {
-  return { version: inventoryBackupVersion, exportedAt: timestamp(exportedAt, 'Backup exportedAt'), rows: validateInventoryRows(rows) };
+  return { version: inventoryBackupVersion, exportedAt: timestamp(exportedAt, 'Backup exportedAt'), rows: validateInventoryRows(rows.map(withoutLegacyCondition)) };
 }
 
 export function serializeInventoryBackup(rows: InventoryRow[], exportedAt = new Date().toISOString()): string {
@@ -223,7 +223,7 @@ export function previewInventoryRestore(current: InventoryRow[], imported: Inven
 
 export function applyInventoryRestore(current: InventoryRow[], preview: InventoryRestorePreview, resolutions: Record<string, InventoryConflictResolution> = {}): InventoryRow[] {
   if (preview.mode === 'replace') return validateInventoryRows(preview.items.flatMap((item) => item.imported ? [item.imported] : []));
-  const next = new Map(current.map((row) => [row.id, row]));
+  const next = new Map(current.map((row) => [row.id, withoutLegacyCondition(row)]));
   for (const item of preview.items) {
     if (item.kind === 'added' && item.imported) next.set(item.imported.id, item.imported);
     if (item.kind !== 'conflict' || !item.current || !item.imported) continue;

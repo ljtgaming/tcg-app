@@ -50,14 +50,14 @@ export function SellingPostCardFields({ card, printing, catalog, onChange }: { c
         {sets.length !== 1 && <option value="">Choose a set</option>}
         {sets.map((option) => <option key={option.key} value={option.key}>{option.label}</option>)}
       </select></label>
-      {set && <div role="group" aria-label="Card variants" className="selling-scan-variants">
-        {variants.flatMap((option) => option.printings.map((item) => <button key={item.id} type="button" className="secondary" aria-label={`Select variant ${option.label}${manualSetValue(item) ? ` (${manualSetValue(item)})` : ''}${option.printings.length > 1 && item.sourceCardId ? ` ${item.sourceCardId}` : ''}`} aria-pressed={variantId === item.id} onClick={() => selectVariant(item)}>
+      {set && <div role="group" aria-label="Card artwork" className="selling-scan-variants">
+        {variants.flatMap((option) => option.printings.map((item) => <button key={item.id} type="button" className="secondary" aria-label={`Select artwork ${option.label}${manualSetValue(item) ? ` (${manualSetValue(item)})` : ''}${option.printings.length > 1 && item.sourceCardId ? ` ${item.sourceCardId}` : ''}`} aria-pressed={variantId === item.id} onClick={() => selectVariant(item)}>
           <CardArtwork printing={item} link={false} className="manual-variant-art" /><span>{manualVariantLabel(item)}</span>
         </button>))}
       </div>}
     </> : <>
       <label htmlFor={`${id}-set`}>Set<input id={`${id}-set`} value={value.set} onChange={(event) => change({ ...value, set: event.target.value })} /></label>
-      <label htmlFor={`${id}-variant`}>Variant<input id={`${id}-variant`} value={value.variant} onChange={(event) => change({ ...value, variant: event.target.value })} /></label>
+      <label htmlFor={`${id}-variant`}>Artwork<input id={`${id}-variant`} value={value.variant} onChange={(event) => change({ ...value, variant: event.target.value })} /></label>
     </>}
     <div className="selling-scan-fields">
       <QuantityField id={`${id}-quantity`} value={value.quantity} required error={touchedQuantity ? quantityError : ''} errorRole="status" onChange={(quantity) => { setTouchedQuantity(true); change({ ...value, quantity }); }} />
@@ -93,7 +93,7 @@ export default function SellingPostCardEditor({ card, printing, set, variant, on
       <div className="form-grid selling-posts-fields">
         <label htmlFor={`${id}-name`}>Card name<input id={`${id}-name`} value={value.name} onChange={(event) => change('name', event.target.value)} /></label>
         <label htmlFor={`${id}-card-id`}>Card ID<input id={`${id}-card-id`} value={value.cardId} onChange={(event) => change('cardId', event.target.value)} /></label>
-        {printing ? <><div className="selling-posts-printing-field"><span>Set</span><strong>{set}</strong></div><div className="selling-posts-printing-field"><span>Variant</span><strong>{variant}</strong></div></> : <><label htmlFor={`${id}-set`}>Set<input id={`${id}-set`} value={value.set} onChange={(event) => change('set', event.target.value)} /></label><label htmlFor={`${id}-variant`}>Variant<input id={`${id}-variant`} value={value.variant} onChange={(event) => change('variant', event.target.value)} /></label></>}
+        {printing ? <><div className="selling-posts-printing-field"><span>Set</span><strong>{set}</strong></div><div className="selling-posts-printing-field"><span>Artwork</span><strong>{variant}</strong></div></> : <><label htmlFor={`${id}-set`}>Set<input id={`${id}-set`} value={value.set} onChange={(event) => change('set', event.target.value)} /></label><label htmlFor={`${id}-variant`}>Artwork<input id={`${id}-variant`} value={value.variant} onChange={(event) => change('variant', event.target.value)} /></label></>}
         <QuantityField label="Quantity" id={`${id}-quantity`} value={value.quantity} required error={quantityError} onChange={(next) => change('quantity', next)} />
         <LanguageSelect id={`${id}-language`} value={value.language} onChange={(next) => change('language', next)} />
         <label htmlFor={`${id}-price`}>Individual price (optional)<input id={`${id}-price`} placeholder="e.g. PHP 100" value={value.price} onChange={(event) => change('price', event.target.value)} /></label>

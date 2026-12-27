@@ -12,7 +12,7 @@ const ids = (printing: Printing) => [printing.cardId, printing.sourceCardId].fil
 
 export function manualSetValue(printing: Printing): string { return displaySet(printing) || printing.setId || ''; }
 export function manualVariantValue(printing: Printing): string { return printing.variantLabel || (printing.sourceVariantId && /^(standard|base)$/i.test(printing.sourceVariantId) ? 'Standard' : printing.sourceVariantId) || (printingVariantLabel(printing) === 'Standard' ? 'Standard' : ''); }
-export function manualVariantLabel(printing: Printing): string { return manualVariantValue(printing) || 'Variant not specified'; }
+export function manualVariantLabel(printing: Printing): string { return manualVariantValue(printing) || 'Artwork not specified'; }
 
 function cardKey(printing: Printing): string {
   return printing.cardId ? `id:${JSON.stringify([normalized(printing.cardId), normalized(printing.name)])}` : `name:${normalized(printing.name)}`;
@@ -52,6 +52,10 @@ export function unambiguousManualCard(matches: ManualCardMatch[], field: 'name' 
   const values = new Set(match.printings.map((printing) => field === 'name' ? printing.cardId : printing.name).filter((value): value is string => Boolean(value)).map(normalized));
   if (field === 'name' && match.printings.some((printing) => !printing.cardId)) return undefined;
   return values.size === 1 ? match : undefined;
+}
+
+export function manualCardIdExists(catalog: Catalog | undefined, cardId: string): boolean {
+  return Boolean(text(cardId)) && Boolean(catalog?.printings.some((printing) => printing.origin === 'catalog' && ids(printing).some((id) => normalized(id) === normalized(cardId))));
 }
 
 export function manualCardPrintings(catalog: Catalog | undefined, fields: Pick<ManualCardFields, 'name' | 'cardId'>): Printing[] {
@@ -117,7 +121,7 @@ export function manualOptionFor(options: ManualCardOption[], value: string): Man
   return labels.length === 1 ? labels[0] : undefined;
 }
 
-export function manualExactPrinting(printings: Printing[], fields: Pick<ManualCardFields, 'set' | 'variant'>): Printing | undefined {
+function listedPrinting(printings: Printing[], fields: Pick<ManualCardFields, 'set' | 'variant'>): Printing | undefined {
   const sets = manualSetOptions(printings);
   const set = manualOptionFor(sets, fields.set);
   const pool = set ? set.printings : !text(fields.set) && sets.length === 1 ? sets[0].printings : [];
@@ -127,8 +131,16 @@ export function manualExactPrinting(printings: Printing[], fields: Pick<ManualCa
   if (text(fields.variant) && !variant) return undefined;
   if (text(fields.set) && !set) return undefined;
   if (candidates.length !== 1) return undefined;
-  const printing = candidates[0];
-  return printing.known ? printing : undefined;
+  return candidates[0];
+}
+
+export function manualExactPrinting(printings: Printing[], fields: Pick<ManualCardFields, 'set' | 'variant'>): Printing | undefined {
+  const printing = listedPrinting(printings, fields);
+  return printing?.known ? printing : undefined;
+}
+
+export function manualListedPrinting(printings: Printing[], fields: Pick<ManualCardFields, 'set' | 'variant'>): Printing | undefined {
+  return listedPrinting(printings, fields);
 }
 
 export function manualArtwork(printing: Printing): string | undefined {

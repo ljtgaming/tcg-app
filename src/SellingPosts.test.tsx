@@ -65,13 +65,13 @@ describe('selling-post editor', { timeout: 15000 }, () => {
     expect(screen.getByRole('spinbutton', { name: 'Quantity' })).toHaveValue(1);
     expect(screen.getByRole('combobox', { name: 'Language' })).toHaveValue('JP');
     expect(screen.getByRole('textbox', { name: 'Individual price (optional)' })).toHaveValue('');
-    await user.click(screen.getByRole('button', { name: /Select variant Foil/ }));
+    await user.click(screen.getByRole('button', { name: /Select artwork Foil/ }));
     expect(add).not.toHaveBeenCalled();
     mounted.unmount();
     render(<Dialog labelledBy="comparison-heading" focusKey="comparison" onClose={close}><h2 id="comparison-heading" data-dialog-heading tabIndex={-1}>Comparison</h2>{picker}</Dialog>);
     expect(screen.getByRole('dialog')).toHaveAttribute('aria-modal', 'true');
     expect(screen.getByRole('button', { name: 'Add to draft' })).toBeDisabled();
-    await user.click(screen.getByRole('button', { name: /Select variant Foil/ }));
+    await user.click(screen.getByRole('button', { name: /Select artwork Foil/ }));
     expect(add).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: 'Add to draft' }));
     expect(add).toHaveBeenCalledExactlyOnceWith(printing, { quantity: 1, language: 'JP', price: '' });
@@ -99,7 +99,7 @@ describe('selling-post editor', { timeout: 15000 }, () => {
     expect(within(selected.closest('.selling-posts-selected-toggle') as HTMLElement).getByRole('button', { name: 'Remove Zoro' })).toBeVisible();
     expect(selectedRow.querySelector('.selling-posts-card-summary')).toBeNull();
     expect(within(selectedRow).getByRole('combobox', { name: 'Set' })).toBeVisible();
-    expect(within(selectedRow).getByRole('button', { name: /Select variant Foil/ })).toBeVisible();
+    expect(within(selectedRow).getByRole('button', { name: /Select artwork Foil/ })).toBeVisible();
     expect(within(selectedRow).getByRole('spinbutton', { name: 'Quantity' })).toHaveValue(1);
     expect(within(selectedRow).getByRole('combobox', { name: 'Language' })).toBeVisible();
     expect(within(selectedRow).getByRole('textbox', { name: 'Individual price (optional)' })).toBeVisible();
@@ -129,12 +129,12 @@ describe('selling-post editor', { timeout: 15000 }, () => {
     fireEvent.change(quantity, { target: { value: '3' } });
     await user.selectOptions(within(row).getByRole('combobox', { name: 'Language' }), 'JP');
     await user.type(within(row).getByRole('textbox', { name: 'Individual price (optional)' }), ' PHP 75 ');
-    await user.click(within(row).getByRole('button', { name: /Select variant Standard/ }));
+    await user.click(within(row).getByRole('button', { name: /Select artwork Standard/ }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     const updated = screen.getByRole('button', { name: 'Zoro (OP01-001)' });
     const updatedRow = updated.closest('li')!;
     expect(updated).toHaveAttribute('aria-expanded', 'true');
-    expect(within(updatedRow).getByRole('button', { name: /Select variant Standard/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(updatedRow).getByRole('button', { name: /Select artwork Standard/ })).toHaveAttribute('aria-pressed', 'true');
     expect(within(updatedRow).getByRole('spinbutton', { name: 'Quantity' })).toHaveValue(3);
     expect(within(updatedRow).getByRole('combobox', { name: 'Language' })).toHaveValue('JP');
     expect(within(updatedRow).getByRole('textbox', { name: 'Individual price (optional)' })).toHaveValue(' PHP 75 ');
@@ -143,7 +143,7 @@ describe('selling-post editor', { timeout: 15000 }, () => {
     expect((await posts.readSellingPostData()).history).toEqual([]);
   });
 
-  it('changes known printings without changing quantity or price and keeps custom set and variant editable', async () => {
+  it('changes known printings without changing quantity or price and keeps custom set and artwork editable', async () => {
     const user = userEvent.setup();
     const variants = parseCatalog('cardId,name,set,variant\nOP01-001,Zoro,Romance Dawn,Foil\nOP01-001,Zoro,Romance Dawn,Standard\nOP01-001,Zoro,Paramount War,Standard', 'variants.csv');
     const mounted = render(<SellingPosts catalog={variants} />);
@@ -151,11 +151,11 @@ describe('selling-post editor', { timeout: 15000 }, () => {
     await selectCard(user, 'OP01-001', 'Zoro.*Romance Dawn · Foil');
     let dialog = await editCard(user);
     expect(within(dialog).getByRole('combobox', { name: 'Set' })).toBeInTheDocument();
-    expect(within(dialog).getByRole('button', { name: /Select variant Foil/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(dialog).getByRole('button', { name: /Select artwork Foil/ })).toHaveAttribute('aria-pressed', 'true');
     fireEvent.change(within(dialog).getByLabelText('Quantity'), { target: { value: '4' } });
     await user.type(within(dialog).getByLabelText('Individual price (optional)'), 'PHP 42');
     await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Set' }), 'set:paramountwar');
-    await user.click(within(dialog).getByRole('button', { name: /Select variant Standard/ }));
+    await user.click(within(dialog).getByRole('button', { name: /Select artwork Standard/ }));
     expect(screen.getByRole('button', { name: 'Remove Zoro' })).toBeInTheDocument();
     dialog = await editCard(user);
     expect(within(dialog).getByLabelText('Quantity')).toHaveValue(4);
@@ -170,12 +170,12 @@ describe('selling-post editor', { timeout: 15000 }, () => {
     await user.click(screen.getByRole('button', { name: 'Reopen' }));
     dialog = await editCard(user, 'Custom card', 'OP01-001');
     expect(within(dialog).getByLabelText('Set')).toHaveValue('');
-    expect(within(dialog).getByLabelText('Variant')).toHaveValue('');
+    expect(within(dialog).getByLabelText('Artwork')).toHaveValue('');
     await user.type(within(dialog).getByLabelText('Set'), 'Custom set');
-    await user.type(within(dialog).getByLabelText('Variant'), 'Custom variant');
+    await user.type(within(dialog).getByLabelText('Artwork'), 'Custom variant');
     await saveCard(user);
     expect(within(dialog).getByLabelText('Set')).toHaveValue('Custom set');
-    expect(within(dialog).getByLabelText('Variant')).toHaveValue('Custom variant');
+    expect(within(dialog).getByLabelText('Artwork')).toHaveValue('Custom variant');
   });
 
   it('leaves explicitly unknown catalog printings editable', async () => {
@@ -187,7 +187,7 @@ describe('selling-post editor', { timeout: 15000 }, () => {
     await selectCard(user, 'OP03-003', 'Unknown card');
     const dialog = await editCard(user, 'Unknown card', 'OP03-003');
     expect(within(dialog).getByLabelText('Set')).toHaveValue('');
-    expect(within(dialog).getByLabelText('Variant')).toHaveValue('');
+    expect(within(dialog).getByLabelText('Artwork')).toHaveValue('');
     expect(within(dialog).queryByRole('button', { name: 'Change printing' })).not.toBeInTheDocument();
   });
 
@@ -353,7 +353,7 @@ describe('selling-post editor', { timeout: 15000 }, () => {
     await user.click(within(screen.getByText('Possible catalog matches').parentElement!).getByRole('button', { name: /Select Nami.*OP02-002/ }));
     const choice = screen.getByRole('region', { name: 'Choose printing for Nami' });
     expect(screen.queryByRole('button', { name: 'Remove Nami' })).not.toBeInTheDocument();
-    await user.click(within(choice).getByRole('button', { name: /Select variant Standard/ }));
+    await user.click(within(choice).getByRole('button', { name: /Select artwork Standard/ }));
     await user.click(within(choice).getByRole('button', { name: 'Add to draft' }));
     expect(screen.getByRole('button', { name: 'Remove Nami' })).toBeInTheDocument();
     await user.type(screen.getByRole('searchbox'), 'Nami');
@@ -378,7 +378,7 @@ describe('selling-post editor', { timeout: 15000 }, () => {
     expect(quantity).toHaveValue(1);
     expect(within(choice).getByRole('combobox', { name: 'Language' })).toHaveValue('JP');
     expect(within(choice).getByRole('textbox', { name: 'Individual price (optional)' })).toHaveValue('');
-    await user.click(within(choice).getByRole('button', { name: /Select variant Standard/ }));
+    await user.click(within(choice).getByRole('button', { name: /Select artwork Standard/ }));
     await user.clear(quantity);
     expect(within(choice).getByRole('button', { name: 'Add to draft' })).toBeDisabled();
     expect(within(choice).getByRole('alert')).toHaveTextContent('positive whole number');
@@ -428,10 +428,10 @@ describe('selling-post editor', { timeout: 15000 }, () => {
     expect(within(choice).queryByRole('button', { name: 'Use unknown printing' })).not.toBeInTheDocument();
     expect(within(choice).queryByRole('button', { name: 'Search manually' })).not.toBeInTheDocument();
     expect(within(choice).getByRole('button', { name: 'Add to draft' })).toBeDisabled();
-    expect(within(choice).queryByRole('button', { name: /Select variant/ })).not.toBeInTheDocument();
+    expect(within(choice).queryByRole('button', { name: /Select artwork/ })).not.toBeInTheDocument();
     await user.selectOptions(within(choice).getByRole('combobox', { name: 'Set' }), 'set:romancedawn');
-    expect(within(choice).getByRole('button', { name: /Select variant Foil/ })).toHaveAttribute('aria-pressed', 'false');
-    expect(within(choice).getByRole('button', { name: /Select variant Standard/ })).toHaveAttribute('aria-pressed', 'false');
+    expect(within(choice).getByRole('button', { name: /Select artwork Foil/ })).toHaveAttribute('aria-pressed', 'false');
+    expect(within(choice).getByRole('button', { name: /Select artwork Standard/ })).toHaveAttribute('aria-pressed', 'false');
     await user.click(base);
     expect(base).toHaveFocus();
     expect(base).toHaveAttribute('aria-expanded', 'false');
@@ -452,23 +452,23 @@ describe('selling-post editor', { timeout: 15000 }, () => {
     await user.click(base);
     choice = screen.getByRole('region', { name: 'Choose printing for Zoro' });
     await user.selectOptions(within(choice).getByRole('combobox', { name: 'Set' }), 'set:romancedawn');
-    await user.click(within(choice).getByRole('button', { name: /Select variant Foil/ }));
+    await user.click(within(choice).getByRole('button', { name: /Select artwork Foil/ }));
     await user.click(within(choice).getByRole('button', { name: 'Add to draft' }));
     expect(base).toHaveFocus();
     expect(base).toHaveAttribute('aria-expanded', 'false');
     expect(screen.getByRole('button', { name: 'Remove Zoro' })).toBeInTheDocument();
-    expect(within(screen.getByRole('button', { name: 'Remove Zoro' }).closest('li')!).getByRole('button', { name: /Select variant Foil/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(within(screen.getByRole('button', { name: 'Remove Zoro' }).closest('li')!).getByRole('button', { name: /Select artwork Foil/ })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByLabelText('Post title (optional)')).toHaveValue('Keep draft');
     await user.click(base);
     choice = screen.getByRole('region', { name: 'Choose printing for Zoro' });
     await user.selectOptions(within(choice).getByRole('combobox', { name: 'Set' }), 'set:romancedawn');
-    await user.click(within(choice).getByRole('button', { name: /Select variant Foil/ }));
+    await user.click(within(choice).getByRole('button', { name: /Select artwork Foil/ }));
     expect(within(choice).getByRole('button', { name: 'Already selected' })).toBeDisabled();
-    await user.click(within(choice).getByRole('button', { name: /Select variant Standard/ }));
+    await user.click(within(choice).getByRole('button', { name: /Select artwork Standard/ }));
     await user.click(within(choice).getByRole('button', { name: 'Add to draft' }));
     expect(screen.getAllByRole('button', { name: 'Remove Zoro' })).toHaveLength(2);
-    expect(screen.getAllByRole('button', { name: /Select variant Standard/ })).toHaveLength(2);
-    expect(screen.getAllByRole('button', { name: /Select variant Standard/ }).filter((button) => button.getAttribute('aria-pressed') === 'true')).toHaveLength(1);
+    expect(screen.getAllByRole('button', { name: /Select artwork Standard/ })).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: /Select artwork Standard/ }).filter((button) => button.getAttribute('aria-pressed') === 'true')).toHaveLength(1);
     expect((await posts.readSellingPostData()).history).toEqual([]);
     expect((await readInventory())[0].quantity).toBe(2);
     expect(await readCatalog()).toEqual(catalog);
@@ -590,7 +590,7 @@ describe('selling-post editor', { timeout: 15000 }, () => {
     fireEvent.change(within(dialog).getByLabelText('Card name'), { target: { value: 'Zoro edited' } });
     fireEvent.change(within(dialog).getByLabelText('Card ID'), { target: { value: 'OP01-001 edited' } });
     expect(within(dialog).queryByRole('textbox', { name: 'Set' })).not.toBeInTheDocument();
-    expect(within(dialog).queryByRole('textbox', { name: 'Variant' })).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole('textbox', { name: 'Artwork' })).not.toBeInTheDocument();
     expect(within(dialog).getByText('Romance Dawn')).toBeInTheDocument();
     expect(within(dialog).getByText('Foil')).toBeInTheDocument();
     await saveCard(user);
@@ -600,7 +600,7 @@ describe('selling-post editor', { timeout: 15000 }, () => {
     await user.click(screen.getByRole('button', { name: 'Generate post' }));
     const output = screen.getByLabelText('Post output');
     expect((output as HTMLTextAreaElement).value).toContain('Zoro edited (OP01-001 edited)');
-    expect((output as HTMLTextAreaElement).value).toContain('Set: Romance Dawn | Variant: Foil');
+    expect((output as HTMLTextAreaElement).value).toContain('Set: Romance Dawn | Artwork: Foil');
     expect((output as HTMLTextAreaElement).value).toContain('Quantity: 7');
     expect((output as HTMLTextAreaElement).value).toContain('Price: PHP 75');
     expect((output as HTMLTextAreaElement).value).toContain('Nami (OP02-002)');
@@ -608,7 +608,7 @@ describe('selling-post editor', { timeout: 15000 }, () => {
     await user.type(output, '\nManual output');
     fireEvent.change(output, { target: { value: (output as HTMLTextAreaElement).value.replace('Romance Dawn', 'Romance Dawn edited').replace('Foil', 'Foil edited') } });
     await waitFor(() => expect(screen.getByLabelText<HTMLTextAreaElement>('Post output').value).toMatch(/Manual output/));
-    expect(screen.getByLabelText<HTMLTextAreaElement>('Post output').value).toContain('Set: Romance Dawn edited | Variant: Foil edited');
+    expect(screen.getByLabelText<HTMLTextAreaElement>('Post output').value).toContain('Set: Romance Dawn edited | Artwork: Foil edited');
     await user.click(screen.getByRole('button', { name: 'Copy post' }));
     expect(clipboard).toHaveBeenCalledWith(expect.stringContaining('Manual output'));
     expect((await posts.readSellingPostData()).history).toEqual([]);

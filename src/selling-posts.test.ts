@@ -56,8 +56,8 @@ describe('selling posts', () => {
     const text = generateSellingPost(selected);
     expect(text).toContain('Quantity: 12');
     expect(text).toContain('Price: PHP 300');
-    expect(text).toContain('Variant: Foil');
-    expect(text).toContain('Variant: Standard');
+    expect(text).toContain('Artwork: Foil');
+    expect(text).toContain('Artwork: Standard');
     expect(text).not.toContain('Price: \n');
     expect(await readInventory()).toEqual(inventory);
     expect(await readCatalog()).toEqual(catalog);
@@ -68,9 +68,16 @@ describe('selling posts', () => {
   it('omits empty optional fields and labels while preserving missing catalog data as unknown', () => {
     const printing = { id: 'unknown', gameId: 'one-piece', name: 'Mystery', origin: 'catalog' as const, known: false };
     const draft = selectSellingPostCard(emptySellingPost(), printing);
-    expect(generateSellingPost(draft)).toBe('Mystery (Card ID unknown)\nSet: Set unknown | Variant: Variant unknown\nQuantity: 1');
+    expect(generateSellingPost(draft)).toBe('Mystery (Card ID unknown)\nSet: Set unknown | Artwork: Artwork unknown\nQuantity: 1');
     expect(generateSellingPost({ ...draft, title: 'Offer', payment: 'Cash', shipping: 'Meetup', notes: 'Bulk offer' })).toContain('Payment: Cash\nShipping: Meetup\nNotes: Bulk offer');
     expect(generateSellingPost({ ...draft, payment: 'Cash' }, '{{title}}\nPayment: {{payment}} | Shipping: {{shipping}}\nNotes: {{notes}}\n{{cards}}')).not.toMatch(/Shipping:|Notes:|Price:/);
+  });
+
+  it('accepts artwork as a template alias without rewriting legacy variant tokens', () => {
+    const draft = selectSellingPostCard(emptySellingPost(), catalog.printings[0]);
+    expect(generateSellingPost(draft, '{{#cards}}{{artwork}}{{/cards}}')).toBe('Foil');
+    expect(generateSellingPost(draft, '{{#cards}}Variant: {{variant}}{{/cards}}')).toBe('Variant: Foil');
+    expect(defaultSellingPostTemplate).toContain('Artwork: {{artwork}}');
   });
 
   it('renders optional card language, preserves older history and saves scanned language', async () => {

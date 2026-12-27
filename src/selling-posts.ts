@@ -1,5 +1,5 @@
 import { searchCatalog } from './catalog';
-import { displaySet, newId, positiveQuantity } from './model';
+import { displaySet, newId, positiveQuantity, printingVariantLabel } from './model';
 import { normalizeLanguage } from './language';
 import type { Catalog, Printing } from './model';
 
@@ -34,11 +34,11 @@ export type SavedSellingPost = {
 export type SellingPostTemplate = { id: string; name: string; template: string };
 export type SellingPostData = { template: string; templates: SellingPostTemplate[]; selectedTemplateId: string; history: SavedSellingPost[] };
 
-export const defaultSellingPostTemplate = '{{title}}\n\n{{#cards}}\n{{name}} ({{cardId}})\nSet: {{set}} | Variant: {{variant}}\nQuantity: {{quantity}}\nLanguage: {{language}}\nPrice: {{price}}\n{{/cards}}\n\nPayment: {{payment}}\nShipping: {{shipping}}\nNotes: {{notes}}';
+export const defaultSellingPostTemplate = '{{title}}\n\n{{#cards}}\n{{name}} ({{cardId}})\nSet: {{set}} | Artwork: {{artwork}}\nQuantity: {{quantity}}\nLanguage: {{language}}\nPrice: {{price}}\n{{/cards}}\n\nPayment: {{payment}}\nShipping: {{shipping}}\nNotes: {{notes}}';
 export const defaultSellingPostTemplateId = 'default';
 export const sellingPostTemplatePresets: SellingPostTemplate[] = [
-  { id: 'preset:single-card', name: 'Single card', template: '{{title}}\n\n{{#cards}}\n{{name}} ({{cardId}})\nSet: {{set}} | Variant: {{variant}}\nQuantity: {{quantity}}\nLanguage: {{language}}\nPrice: {{price}}\n{{/cards}}\n\nPayment: {{payment}}\nShipping: {{shipping}}\nNotes: {{notes}}' },
-  { id: 'preset:bundle', name: 'Bundle', template: '{{title}}\nBundle offer\n\n{{#cards}}\n{{name}} ({{cardId}}) — {{quantity}} available\nSet: {{set}} | Variant: {{variant}}\nLanguage: {{language}}\nPrice: {{price}}\n{{/cards}}\n\nPayment: {{payment}}\nShipping: {{shipping}}\nNotes: {{notes}}' },
+  { id: 'preset:single-card', name: 'Single card', template: '{{title}}\n\n{{#cards}}\n{{name}} ({{cardId}})\nSet: {{set}} | Artwork: {{artwork}}\nQuantity: {{quantity}}\nLanguage: {{language}}\nPrice: {{price}}\n{{/cards}}\n\nPayment: {{payment}}\nShipping: {{shipping}}\nNotes: {{notes}}' },
+  { id: 'preset:bundle', name: 'Bundle', template: '{{title}}\nBundle offer\n\n{{#cards}}\n{{name}} ({{cardId}}) — {{quantity}} available\nSet: {{set}} | Artwork: {{artwork}}\nLanguage: {{language}}\nPrice: {{price}}\n{{/cards}}\n\nPayment: {{payment}}\nShipping: {{shipping}}\nNotes: {{notes}}' },
 ];
 
 const databaseName = 'tcg-selling-posts';
@@ -63,14 +63,14 @@ export function sellingPostCard(printing: Printing): SellingPostCard {
     name: printing.name,
     cardId: printing.cardId || '',
     set: displaySet(printing) || '',
-    variant: printing.variantLabel || (printing.sourceVariantId ? `Variant ${printing.sourceVariantId}` : ''),
+    variant: printingVariantLabel(printing) || '',
     quantity: 1,
     price: '',
   };
 }
 
 export function sellingPostPrintingLabel(printing: Printing): string {
-  const variant = printing.variantLabel || (printing.sourceVariantId ? `Variant ${printing.sourceVariantId}` : 'Variant unknown');
+  const variant = printingVariantLabel(printing) || 'Artwork unknown';
   return `${displaySet(printing) || 'Set unknown'} · ${variant}${printing.known ? '' : ' · Exact printing unknown'}`;
 }
 
@@ -89,7 +89,7 @@ function clean(value: string): string {
 }
 
 function valueFor(values: Record<string, string>, name: string): string {
-  const aliases: Record<string, string> = { id: 'cardId', card_id: 'cardId', cardid: 'cardId', card_name: 'name', cardname: 'name' };
+  const aliases: Record<string, string> = { id: 'cardId', card_id: 'cardId', cardid: 'cardId', card_name: 'name', cardname: 'name', artwork: 'variant' };
   return values[aliases[name] || name] || '';
 }
 
@@ -132,7 +132,7 @@ function renderCards(template: string, cards: SellingPostCard[]): string {
     name: clean(card.name) || 'Card name unknown',
     cardId: clean(card.cardId) || 'Card ID unknown',
     set: clean(card.set) || 'Set unknown',
-    variant: clean(card.variant) || 'Variant unknown',
+    variant: clean(card.variant) || 'Artwork unknown',
     quantity: String(card.quantity),
     language: sellingPostLanguage(card.language),
     price: clean(card.price),
@@ -151,7 +151,7 @@ export function generateSellingPost(draft: SellingPostDraft, template = defaultS
   validateSellingPostQuantities(draft.cards);
   const values = { title: clean(draft.title), payment: clean(draft.payment), shipping: clean(draft.shipping), notes: clean(draft.notes) };
   const sections = template.split(/{{#cards}}([\s\S]*?){{\/cards}}/g);
-  const rendered = sections.map((section, index) => index % 2 ? renderCards(section, draft.cards) : section.replace(/{{\s*cards\s*}}/g, () => renderCards('{{name}} ({{cardId}})\nSet: {{set}} | Variant: {{variant}}\nQuantity: {{quantity}}\nLanguage: {{language}}\nPrice: {{price}}', draft.cards))).join('');
+  const rendered = sections.map((section, index) => index % 2 ? renderCards(section, draft.cards) : section.replace(/{{\s*cards\s*}}/g, () => renderCards('{{name}} ({{cardId}})\nSet: {{set}} | Artwork: {{artwork}}\nQuantity: {{quantity}}\nLanguage: {{language}}\nPrice: {{price}}', draft.cards))).join('');
   return rendered.split(/\r\n?|\n/).map((line) => renderLine(line, values)).join('\n').replace(/\n{3,}/g, '\n\n').trim();
 }
 
@@ -169,7 +169,7 @@ function validateTemplate(template: string): void {
     }
   }
   if (insideCards) throw new Error('The template must close each {{#cards}} section with {{/cards}}.');
-  const known = ['title', 'cards', 'name', 'cardId', 'card_id', 'cardid', 'id', 'card_name', 'cardname', 'set', 'variant', 'quantity', 'language', 'price', 'payment', 'shipping', 'notes', '#cards', '/cards'];
+  const known = ['title', 'cards', 'name', 'cardId', 'card_id', 'cardid', 'id', 'card_name', 'cardname', 'set', 'variant', 'artwork', 'quantity', 'language', 'price', 'payment', 'shipping', 'notes', '#cards', '/cards'];
   const invalid = tokens.find((token) => !known.includes(token[1]));
   if (invalid) throw new Error(`Unknown template field: ${invalid[1]}. Use the listed fields.`);
 }

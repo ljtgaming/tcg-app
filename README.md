@@ -7,7 +7,7 @@ responsive web app for desktop and mobile browsers.
 ## Goal
 
 Answer these questions reliably: **What do I own? How many copies do I have?
-Which printings and variants do I own? Where are they?**
+Which printings and artwork do I own? Where are they?**
 
 Inventory is the core. Social-media selling posts, with optional
 seller-entered prices and explicitly saved local history, are part of MVP 1.
@@ -37,11 +37,37 @@ and merged into the agreed branch, or accepted at an explicitly agreed
 completion point. The baseline is `main`; `origin` is
 `https://github.com/ljtgaming/tcg-app.git`. Use feature branches and PRs for
 substantial changes; small fixes and README-only updates may commit directly.
-F2 used an explicit direct-commit exception. The current checkout is `main`,
-locally ahead of `origin/main` by one commit (`a47e0e9`, `chore: init mvp 3`);
-MVP 3 implementation changes are uncommitted, not reviewed or merged as a
-release. The local `origin/main` reference is `0170ceb`; these are local Git
-observations, not a claim about a live deployment.
+F2 used an explicit direct-commit exception. At the 2026-12-26 inspection,
+the checkout was `main`, clean, and at `332da49` (`chore: partial mvp 3`),
+the same commit as the local `origin/main` reference (no local divergence).
+MVP 3 source changes are committed on `main`: `a47e0e9` (`chore: init mvp 3`)
+and `332da49`. The later feature branch has `0946a58` (F38-F47) and `f6a7791`
+(F48 and the F47 collapsed default); F49 is uncommitted. No MVP 3 feature PR
+or merge is verified; these commits do not establish a reviewed or closed
+release. These are local Git observations, not
+a claim about live remote state or deployment. `Released` is tracked
+separately from `Done`; no MVP 3 release target or user-availability evidence
+is recorded.
+
+### Planning and implementation workflow
+
+- The active planning session owns this README; it is the single source of
+  truth for current scope, decisions and handoff. The user owns priorities,
+  scope changes and significant product or technical decisions.
+- Keep new MVP work traceable by feature ID, priority, status, dependencies,
+  acceptance criteria and verification. Proposed work is not approved merely
+  because it is documented; an implementation request is separate from a
+  documentation-only approval.
+- `Ready for review` means implemented and relevant checks complete, not
+  accepted or merged. `Done` requires verification and the agreed completion
+  point (normally merge to `main`); `Released` requires separate evidence of
+  user availability. Record passed, failed, skipped and unavailable checks
+  distinctly; implementation reports do not replace planning review.
+- Keep independent work separate and identify shared interfaces before
+  assigning it. Implementation reports files changed, checks and outcomes,
+  merge status, unresolved issues and deviations; planning updates the tracker
+  and recommends the next action. A separate chat does not automatically
+  deliver results to this session.
 
 ## MVP 3 scope (planning)
 
@@ -53,45 +79,89 @@ approved continued MVP 3 development. F32 establishes the shared search
 contract; F33/F34 share presentation, while F35 keeps Catalog tools separate.
 F36 is optional P1 polish and does not block the P0 release. F37 is the
 approved Catalog-only scan workflow and is Ready for review. **MVP 3 scope is
-still open:** the user wants to add more items, and the printing discussion
-has not happened. These are not final release boundaries; no merge or closure
-is implied. Additional items are not committed until discussed and recorded.
-The current checks pass; Ready for review does not mean merged or Done.
+still open:** the user wants to add more items. The catalog-only variant
+decision below is agreed; F38-F40 are P0. F39 removes redundant confirmation
+for explicitly selected known variants in Manual entry, including Catalog
+single-card scans. F40 makes a loaded catalog authoritative for Manual entry.
+F41 combines Manual entry and saving on one page; F42 removes Condition
+everywhere and deletes legacy stored values. F43-F49 add scan/UI consistency,
+inventory grouping, mobile Catalog browsing, and set/artwork selection; F43-F48
+are committed on the feature branch and F49 remains uncommitted.
+These are not final release boundaries; no merge or
+closure is implied. The current checks were recorded as passing; Ready for
+review does not mean merged or Done.
 
 | ID | Feature | Priority | Status | Depends on | Acceptance criterion / verification |
 | --- | --- | --- | --- | --- | --- |
 | F32 | Shared search field and empty-query behavior | P0 | Ready for review | F4, F17, F20, F23 | Shared field (label, icon, input and clear action) across **Explore the catalog**, **Search your collection**, **Select catalog cards** and **Add catalog cards**. Keeps each tab's label, placeholder and focus; clearing returns focus to the field. With an empty query, Catalog and Inventory retain defaults; Selling posts and Decks wait for a nonblank search. Catalog/Inventory filters and post/deck isolation are unchanged. Verified empty, whitespace, matching, no-match and clear behavior across surfaces, including draft preservation. |
 | F33 | Reusable results section | P0 | Ready for review | F20, F32 | Shared section shell, heading, count, loading/empty/error states and optional Show more; each screen provides its own data and guidance. Inventory retains rows/copies/distinct-printing counts; selected post cards remain separate from search. Verified empty/no-match, result counts, pagination and mobile/desktop layout without changing domain data. |
-| F34 | Reusable card tile with context actions | P0 | Ready for review | F10, F17, F20, F30, F33 | Shared artwork and printing presentation, with actions supplied by each screen. Catalog: plus-only Add to inventory, with an accessible inventory name and tooltip; card details retain the full Add to inventory action. Catalog/Inventory tiles open details from artwork or anywhere on the card without a visible Details button; their accessible name and focus restoration are preserved. Inventory: Edit and Remove; Selling-post search: Details and Select/Selected; Deck search: Add/Selected, without a Details action. Add to selling post remains in card details, not catalog tiles; selected-post cards edit directly inline, start expanded and retain a separate, quieter 44px-minimum Remove action at the top right of the heading. No separate selected-card Edit, summary or Save action is shown; that supersedes F30's dialog for selected cards. The detail gallery highlights only the selected artwork, without gallery hints. Verified exact printing, accessible actions, focus restoration and module isolation. |
-| F35 | Separate Catalog tools section | P0 | Ready for review | F8, F11, F27, F29 | **Scan cards** and **Import / refresh catalog** are separate from Explore the catalog and vertically ordered: search, collapsible Scan cards with a scan icon, then collapsible Import / refresh catalog. CSV import, extension refresh, recovery guidance and automatic opening when no catalog is saved or a refresh fails are preserved. Catalog single-card scan groups matching variants by base card ID/name; selecting a base opens Manual entry with name, ID and optional detected language prefilled. The Set field itself lists available sets for that card ID; variant artwork is directly below Variant. Set/variant are prefilled only when unambiguous; otherwise the user chooses the exact variant there. Nothing is added automatically. Selling posts reuse the same collapsible scan control and grouped base results; each possible-match card is independently collapsible and expands to inline set/variant, quantity, language and optional price choices, with only one open at a time. The match toggle closes it; standalone search remains available above. A single-card scan defaults to quantity 1 and Japanese (JP), with editable language and optional price; the user explicitly chooses a variant, then **Add to draft**. Unknown remains available in bulk scan and editable custom printing details, not in the single-card scan picker. Existing cards and other modules are not mutated. Deck scan selection stays in its own surface and retains exact-printing choices. Printing confirmation behavior is unchanged pending discussion. Verified mobile/desktop layout, focus and failed refresh preservation. |
-| F36 | Compact mobile navigation and collapsible utilities | P1 | Ready for review | F26, F31, F32-F35 | Optional MVP 3 UI polish: mobile navigation is icon-only, with accessible names, native titles and a non-color active indicator; desktop keeps icons and labels. At 700px and below, the four 44px targets are right-aligned 16px from the viewport edge, with 8px gaps; the brand icon remains visible, and brand text is shown from 481px upward. The shared browser-local warning and Inventory backup/restore are collapsible; the warning heading remains visible, and Catalog has no backup shortcut. Import failures and previews automatically open backup; closing preserves the draft. The P0 tile and Catalog-tool refinements are tracked under F34/F35. |
-| F37 | Catalog single-card scan evidence and direct printing selection | P0 | Ready for review | F8, F15, F35 | Catalog only: selecting any matched base card opens Manual entry directly, including ambiguous variants. No match and OCR errors offer retry and manual entry directly in the scanner, without an intermediate review screen. Keep the local photo, match evidence and expandable recognized text available in Manual entry and quantity entry. Distinguish suggested variants from explicitly selected variants and keep separate physical-printing confirmation/unknown behavior. Closing restores focus without adding inventory. Bulk review and Selling posts/Decks are unchanged; OCR variant feasibility is separate. |
+| F34 | Reusable card tile with context actions | P0 | Ready for review | F10, F17, F20, F30, F33 | Shared artwork and printing presentation, with actions supplied by each screen. Catalog: plus-only Add to inventory is a separate 44px button inset 8px from the artwork's bottom/right; it has an accessible inventory name, tooltip and visible focus without obstructing the fallback/source link. Card details retain the full Add to inventory action. Catalog and single-row Inventory tiles open details from artwork or anywhere on the card without a visible Details button; grouped Inventory tiles use the title header and individual artwork/row details instead (F47). Accessible names and focus restoration are preserved. Inventory: Edit and Remove; Selling-post search: Details and Select/Selected; Deck search: Add/Selected, without a Details action. Add to selling post remains in card details, not catalog tiles; selected-post cards edit directly inline, start expanded and retain a separate, quieter 44px-minimum Remove action at the top right of the heading. No separate selected-card Edit, summary or Save action is shown; that supersedes F30's dialog for selected cards. The detail gallery highlights only the selected artwork, without gallery hints. Verified exact printing, accessible actions, focus restoration and module isolation. |
+| F35 | Separate Catalog tools section | P0 | Ready for review | F8, F11, F27, F29 | **Scan cards** and **Import / refresh catalog** are separate from Explore the catalog and vertically ordered: search, collapsible Scan cards with a scan icon, then collapsible Import / refresh catalog. CSV import, extension refresh, recovery guidance and automatic opening when no catalog is saved or a refresh fails are preserved. The tools include a downloadable reference CSV with fictional, importable examples; it is not automatically imported. Catalog single-card scan groups matching artwork by base card ID/name; selecting a base opens Manual entry with name, ID and optional detected language prefilled. The Set field itself lists available sets for that card ID; artwork choices are directly below the Artwork field. Set/artwork are prefilled only when unambiguous; otherwise the user chooses exact artwork there. Nothing is added automatically. Selling posts reuse the same collapsible scan control and grouped base results; each possible-match card is independently collapsible and expands to inline Set/Artwork, quantity, language and optional price choices, with only one open at a time. The match toggle closes it; standalone search remains available above. A single-card scan defaults to quantity 1 and Japanese (JP), with editable language and optional price; the user explicitly chooses artwork, then **Add to draft**. Unknown remains available in bulk scan and editable custom printing details for cards absent from the catalog, not in the single-card scan picker. Existing cards and other modules are not mutated. Deck scan selection stays in its own surface and retains exact-printing choices. Printing confirmation behavior is unchanged pending discussion. Verified mobile/desktop layout, focus and failed refresh preservation. |
+| F36 | Compact mobile navigation and collapsible utilities | P1 | Ready for review | F26, F31, F32-F35 | Optional MVP 3 UI polish: mobile navigation is sticky at the top and icon-only, with accessible names, native titles and a non-color active indicator; desktop keeps icons and labels. At 700px and below, the four 44px targets are right-aligned 16px from the viewport edge, with 8px gaps; the brand icon remains visible, and brand text is shown from 481px upward. The shared browser-local warning and Inventory backup/restore are collapsible; the warning heading remains visible, and Catalog has no backup shortcut. Import failures and previews automatically open backup; closing preserves the draft. The P0 tile and Catalog-tool refinements are tracked under F34/F35. |
+| F37 | Catalog single-card scan evidence and direct printing selection | P0 | Ready for review | F8, F15, F35 | Catalog only: selecting any matched base card opens Manual entry directly, including ambiguous variants. No match and OCR errors offer retry and manual entry directly in the scanner, without an intermediate review screen. Keep the local photo, match evidence and expandable recognized text available in Manual entry and quantity entry. Distinguish suggested variants from explicitly selected variants; F39 removes a second confirmation only for explicit known-variant choices. Closing restores focus without adding inventory. Bulk review and Selling posts/Decks are unchanged; OCR variant feasibility is separate. |
+| F38 | Catalog-only variant fallback in inventory entry and scanning | P0 | Ready for review | F8, F15, F35, F37 | For a catalog-backed card, inventory entry and Catalog single-card scanning show only listed options: offer a base only when supplied, otherwise show only available variants. A known card without an exact choice cannot continue as an invented custom/unknown printing. F40 restricts entirely absent cards when a catalog is loaded. Keep existing inventory and stable IDs; F39 refines confirmation for explicit choices, while bulk scanning is unchanged. Verified base-present and base-absent choices, blocked ambiguous continuation, explicit base selection/persistence, and no catalog mutation in unit/component and mobile/desktop Chromium tests. |
+| F39 | Use explicit Manual-entry printing selection as confirmation | P0 | Ready for review | F15, F37, F38 | Explicitly selecting a listed known variant (including Standard) in Manual entry, also after a Catalog single-card scan, counts as confirmation. F40 removes Mark printing as unknown from Manual entry; F41 supersedes the separate quantity screen and uses Save as the Manual-entry action for suggestions too. F46 also removes redundant confirmation for known direct Catalog Add choices; bulk review remains unchanged. Verified explicit selection, suggestion-only, missing variant and mobile/desktop persistence. |
+| F40 | Loaded catalog is authoritative for Manual entry | P0 | Ready for review | F15, F37-F39 | Once the browser has a catalog with printings, Manual entry and Catalog single-card scan can add only cards found in that catalog; no manual set/variant fields or absent-card creation are offered. Show refresh/import guidance, and block saving a missing card or mismatched ID. When no catalog is loaded, preserve inventory-only manual entry. Existing custom/unknown inventory is preserved; direct Catalog Add and bulk review are unchanged. Manual-derived Add has no Mark printing as unknown action. Verified loaded/empty catalog, scan no-match, existing inventory preservation, and mobile/desktop behavior. |
+| F41 | One-page Manual entry with Save as confirmation | P0 | Ready for review | F15, F37-F40 | Manual entry shows lookup, scan evidence, language, quantity, finish/treatment, location, notes and duplicate choices together; Save to inventory is the only action that persists. The standalone action is in My Inventory only; Catalog scan retains its contextual Manual entry from scan action. No separate quantity screen or printing confirmation is shown in Manual entry, including scan suggestions. Ambiguous catalog choices still require a listed selection; a listed record with missing variant data is not silently marked exact. Add from Catalog tiles or card details (including My Inventory) also exposes optional Language for the new row; this supersedes the earlier direct-Catalog-Add omission. Bulk review is unchanged. Verified one-page save, cancellation, failed writes and mobile/desktop persistence. |
+| F42 | Remove Condition globally and delete stored values | P0 | Ready for review | F3-F5 | Remove Condition from inventory add/edit, card details/tiles, filters, tracked-detail matching and backup editing/export. IndexedDB version 2 deletes the legacy field without deleting or merging inventory rows; imports accept old backups and strip the field. Preserve all other data and row identities, including existing custom/unknown records. Verified migration, export/import and UI removal. |
+| F43 | Consistent scan controls across workspaces | P0 | Ready for review | F8, F27, F35 | Use the same bold scan icon/label, disclosure indicator, spacing and focus styling in Catalog, Selling posts and Decks. Preserve destination-specific scan actions and results. Verified computed styling and disclosure behavior across all three workspaces on mobile and desktop. |
+| F44 | Uniform Catalog tile heights and two-line names | P0 | Ready for review | F10, F34 | Catalog cards use a shared minimum height and stretch within rows; grouped and single-printing cards align. Long names clamp to two lines with an ellipsis, retain full accessible text and title, and remain fully visible in details. No More/Less control is added. Inventory, Selling posts and Decks tiles are unchanged. Verified at 320px, 375px and 1280px. |
+| F45 | Temporary inventory-save toast | P1 | Ready for review | F3, F41 | Successful inventory writes show a floating, non-blocking toast for about four seconds, without stealing focus or shifting layout. A new save restarts it; a new inventory action clears it. Catalog/import and post feedback and failure messages stay separate; failed inventory writes never show success. Verified auto-dismissal, restart, failure isolation and focus. |
+| F46 | Direct Catalog Add without redundant printing confirmation | P0 | Ready for review | F2, F10, F34, F39 | A tile with one known catalog printing saves directly from Add. Grouped tile plus opens Add with explicit artwork choices, without opening details or silently choosing the representative; choosing known artwork then saves without a second confirmation. Card-details Add also asks when a grouped printing has not been explicitly selected in the gallery. Keep confirmation/unknown only for source records not known to establish exact artwork, and preserve bulk scan confirmation. |
+| F47 | Group owned artwork across sets | P0 | Ready for review | F3, F4, F34 | Presentation-only grouping for known catalog-backed inventory with the same game and card ID, across sets. Grouped tiles show a title/ID header and total copies without a representative image; the title opens details and the collapsed-by-default Owned artwork disclosure reveals a Catalog-style artwork grid for the owned rows. Each row keeps its own artwork, set, quantity, language and location; a compact language badge is top-left when supplied and an icon-only, accessible Remove action is top-right, with confirmation. Minus/quantity/plus controls sit directly below the artwork in place of the artwork title, align across a row, and adjust only that row; minus is disabled at one and last-copy removal remains confirmed through trash. The artwork title remains in details and available to keyboard focus. The trash visual is smaller while retaining its 44px tap target. Grouped rows are edited through artwork details; single-row tiles retain direct Edit. Unknown/custom rows remain separate. Search/filter and counts still reflect rows, not groups. Verify grouping, filtering, row actions, focus and mobile/desktop layouts. |
+| F48 | Mobile Catalog artwork grid and pagination | P0 | Ready for review | F1, F4, F34, F44 | At 360–700px use three columns; 320px uses two. Mobile Catalog tiles show artwork, ID and compact artwork/group information; full names stay in details and accessible labels. Keep 44px Add, ownership and fallback/source links discoverable. Mobile starts with 24 and increments by 24; desktop remains 48. Compare 18/24/48; preserve scroll/focus and filters. |
+| F49 | Set selection in Catalog Add and consistent artwork terminology | P0 | Ready for review | F2, F10, F34, F46 | Catalog Add always offers a Set field for catalog-backed entries; preselect the clicked tile or explicitly selected gallery set and show only that set's catalog artwork. Other listed sets for the same game/card ID are selectable, including when the clicked tile has only one printing. Changing set clears artwork selection unless the new set has only one option; switching back to an ambiguous set still requires artwork selection. A known selection saves without a second confirmation; unknown source data retains its separate confirmation. Use Artwork as the visible term for visual variants across Catalog, Inventory, Manual entry and scanning; retain source variant fields/IDs and preserve stored printing identities. Selling-post templates use Artwork in new defaults and accept `{{artwork}}` as an alias for the existing `{{variant}}` token without rewriting saved templates. Verified mobile/desktop selection, set switching and browser persistence; latest checks: 230 unit/component and 65 Chromium tests. |
 
 F32/F33/F34 share presentation contracts, not mutable state: each screen still
 owns filtering, result data, selection and actions. F35 can be implemented
 independently once the Catalog panel boundary is settled. No backend or
 account work is in scope.
 
-### Printing discussion (open)
+F38 journey: a collector finds a card in inventory entry or scanning,
+looks for a variant, selects the base only if listed, or sees only the
+available catalog options when no base exists. The collector must not be
+offered an invented base or unknown printing to fill that gap, and no catalog
+data or existing inventory is changed. Verify this end to end for base-present
+and base-absent cards, including a failed/ambiguous scan where a match is
+available, and verify that previously saved records remain intact.
 
-The user explicitly wants to discuss printing before finalizing MVP 3. The
-current behavior is documented here; the questions below are **not decisions**:
+### Printing decisions and remaining discussion
 
-- The app distinguishes a catalog printing from an inventory row. An explicit
-  catalog Standard is shown as **Standard**; missing variant data is shown as
-  **Variant not specified**. Artwork alone never establishes a variant.
-- Manual entry currently uses a Set picklist and variant artwork. Resolved
-  catalog variants are read-only; a custom set/variant option remains
-  available. Notes belong to Add card and inventory editing, not Manual entry.
-- Add card currently asks for separate printing confirmation for catalog-backed
-  entries. The user has questioned whether that step is redundant when a
-  known variant was explicitly selected; no change is approved.
-- Open questions: should an explicit known-variant selection count as
-  confirmation? When should unknown printing remain available? Should Manual
-  entry and Add card become one screen with one Save action? How should
-  unlisted/new cards and incomplete catalog data be handled without guessing?
-- Keep stable printing IDs and preserve explicitly unknown and custom
-  inventory records regardless of any future UX decision.
+The user agreed to the catalog-only variant rule below; F38 implements it
+for inventory entry and Catalog single-card scanning:
+
+- The catalog is the only source of variant identities. Users cannot add,
+  rename, or publish a variant to it from inventory entry or scanning. The
+  existing CSV import is a separate maintainer/import workflow, not an
+  in-app inventory action; it does not change this rule.
+- If a variant is not listed and the catalog supplies a base card, the user
+  can select that base as the fallback. If no base is available, show only
+  the options the catalog actually supplies. Do not invent a base or create
+  an unknown printing merely to accommodate one. This supersedes any earlier
+  suggestion to synthesize an unknown fallback for a missing base.
+- An explicit catalog Standard is shown as **Standard**; missing variant data
+  is **Artwork not specified**. Artwork alone never establishes a printing.
+  The fallback is not evidence that an unlisted physical variant is Standard.
+  The visible term for visual variants is **Artwork** across the app; source
+  CSV fields and stable printing IDs retain their existing variant terminology.
+- Manual entry currently uses a Set picklist and artwork choices; catalog
+  options are read-only. Once a catalog with printings is loaded, Manual entry
+  can add only cards found there; missing cards must be supplied through
+  refresh/import, not manual inventory creation. Set/artwork are editable only
+  when no catalog is loaded, for inventory-only custom entries; this is not an
+  in-app catalog edit. Notes are available in Manual entry, direct Catalog Add
+  and inventory editing.
+- F39/F41: explicitly selecting a listed known variant in Manual entry counts as
+  confirmation, including after a Catalog single-card scan. F41 combines Manual
+  entry and quantity on one page: Save to inventory is the explicit action;
+  no separate confirmation is shown, including for sole scan suggestions.
+  A listed catalog record without an explicit variant remains as supplied and
+  is not silently marked exact. Direct Catalog Add and bulk review retain their
+  separate confirmation. F40 removes Mark printing as unknown from Manual entry.
+  Existing explicitly unknown and custom
+  inventory records retain their stable IDs and must not be rewritten or erased.
+  The fallback decision does not authorize removing existing unknown entries
+  or changing bulk scan behavior.
 
 ### Module boundaries
 
@@ -109,13 +179,13 @@ components, but must not share mutable state:
 ### Inventory model
 
 Keep catalog identity separate from owned copies. The same card can have
-different sets, printings, variants, languages, conditions, or storage locations.
+different sets, printings, variants, languages, or storage locations.
 Use a separate row for each combination the user tracks; copies in a row share
 that combination and have a quantity. An example:
 
 ```text
-OP01-001 | Roronoa Zoro | Romance Dawn | English | Standard | Near Mint | Binder 1 | Qty: 2
-OP01-001 | Roronoa Zoro | Romance Dawn | English | Foil     | Near Mint | Binder 1 | Qty: 1
+OP01-001 | Roronoa Zoro | Romance Dawn | English | Standard | Binder 1 | Qty: 2
+OP01-001 | Roronoa Zoro | Romance Dawn | English | Foil     | Binder 1 | Qty: 1
 ```
 
 This is a conceptual example, not a guarantee about a real printing or finish.
@@ -141,17 +211,20 @@ The same card ID in different sets, or source-recognized base, parallel,
 alternate-art, promo, or reprint variants, must not merge merely because the
 name or card ID matches. Preserve source distinctions and known details when
 the exact printing is unknown; never guess it from an image or merge unknown
-entries merely because their data is incomplete. Keep language, condition, and
+entries merely because their data is incomplete. Keep language and
 storage location separate from printing identity; **Finish / treatment** remains a
 tracked inventory detail when relevant and must not replace source printing
 identity. It is a picklist in Add/Edit inventory (Not specified, Standard /
 non-foil, Foil, Etched, Textured foil, Holographic), with existing custom values
-retained as selectable options. Language is entered in Manual entry or edited
-from Inventory, not repeated in Add card. Preserve the stable ID and known details in backups and in
+retained as selectable options. Condition is removed globally (F42); stored
+values are deleted, not displayed or exported. Language is entered in Manual
+entry, edited from Inventory, or selected when adding from Catalog tiles or
+card details in either workspace. It remains optional; no language is inferred.
+Preserve the stable ID and known details in backups and in
 catalog-backed inventory when a catalog entry is missing or changed.
 Standard is a valid catalog variant when explicitly supplied (including the
 scraper's explicit base variant marker). If no variant is supplied, show
-**Variant not specified**; artwork alone must not imply Standard.
+**Artwork not specified**; artwork alone must not imply Standard.
 
 ### Selling-post editor
 
@@ -172,7 +245,7 @@ The Facebook-oriented default template includes:
 | --- | --- |
 | Post title | Seller-editable; omit it when empty. |
 | Card name and card ID | Use known data; keep missing identifiers visibly unknown rather than inventing them. |
-| Set / variant | Use known printing details; preserve unknown values rather than guessing. |
+| Set / artwork | Use known printing details; preserve unknown values rather than guessing. |
 | Quantity | Post quantity, independent of owned quantity. |
 | Language | Optional card language; single-card Selling-post scans default to Japanese (JP), editable before adding or in the draft. Missing language is omitted from generated text; saved custom templates are not overwritten and can use `{{language}}`. |
 | Individual price | Optional seller-entered price per card; omit when not supplied. |
@@ -183,8 +256,8 @@ Each field is editable before copying; empty optional fields and their labels
 are omitted from generated text. Do not silently fill in missing data.
 MVP 2 F21 originally introduced read-only set/variant labels with a Change
 printing action. MVP 3 F34 supersedes that selected-card presentation: known
-printings use an inline Set picklist and variant artwork/choices; unknown or
-custom cards retain editable Set/Variant text. The selected card's name, ID,
+printings use an inline Set picklist and artwork choices; unknown or
+custom cards retain editable Set/Artwork text. The selected card's name, ID,
 quantity, language, and optional price also edit directly in the draft; there
 is no separate Save action for a selected card. The generated post text
 remains editable before copying.
@@ -275,7 +348,7 @@ distinct dark navy and blue palette; catalog and inventory filters operate on
 the data available in the current slice. Card images are optional and fall
 back to a placeholder when unavailable; blocked official images offer a link
 to open the source directly. Catalog cards display human-readable
-set names and variants, never serialized set data; when a source provides
+set names and artwork, never serialized set data; when a source provides
 several sets for one card, the matching variant or image identifies the set
 when available, and otherwise the available set names are shown without
 claiming an exact printing.
@@ -285,7 +358,9 @@ Card tiles open a responsive detail panel: a centered desktop dialog (up to
 dialog focuses inspection without requiring the user to browse behind it;
 its **Close** control stays visible while scrolling. Opening details does not
 add inventory; the catalog tile keeps a separate plus-only **Add to inventory**
-action, and details offer **Add to inventory**.
+action at the bottom-right of its artwork, inset 8px, and details offer
+**Add to inventory**. The overlay does not obstruct the artwork fallback or
+official source link; clicking it opens inventory entry without opening details.
 Both catalog **Add to inventory** and **Manual entry** open an inventory-entry dialog
 instead of inserting the form above the catalog. It is centered on desktop
 (up to 640px wide) and full-screen on mobile, with **Close** and the primary
@@ -293,13 +368,13 @@ action visible while the form scrolls. The manual workflow continues in the
 same dialog; it never edits the catalog. Closing, pressing Escape, or saving
 returns focus to the opening control without resetting search, filters, or
 scroll position. Closing discards unsaved entry fields; only **Save to
-inventory** persists the entry. Notes belong to Add card and inventory editing,
-not Manual entry. The Set field itself is a picklist of the sets available for
-the selected card ID; it also offers an explicit custom option when catalog
-data is incorrect or missing. A resolved catalog Variant is read-only, with
-variant artwork directly below it so a different printing can be selected.
+inventory** persists the entry. Notes belong to Manual entry, direct Catalog
+Add and inventory editing. The Set field itself is a picklist of the sets available for
+the selected card ID; custom set/variant fields are available only when no
+catalog is loaded. A resolved catalog Artwork field is read-only, with
+artwork choices directly below it so a different printing can be selected.
 There is no separate Set options field, Change printing button, or redundant
-variant picklist.
+artwork picklist.
 Details show larger artwork when available, known card/set/variant data,
 ownership and tracked inventory rows, and other catalog printings with the
 same game and card ID when available. The selected printing is never inferred
@@ -412,8 +487,9 @@ Recommended flow:
    and available series. If there is no saved catalog, automatically load
    `public/catalog/one-piece.csv` from the deployed app when available.
    If it cannot be loaded, show the error and offer **Load public catalog**
-   and **Import catalog**; keep manual inventory entry available.
-2. If a catalog exists, offer **Refresh / import catalog CSV** or
+   and **Import catalog**; keep inventory-only manual entry available while no
+   catalog is loaded.
+2. If a catalog exists, offer **Import catalog CSV** or
    **Refresh public catalog** for an explicit update. Do not re-download it
    on each visit when a catalog is saved. MVP 2 F11 added direct
    app-to-extension refresh on desktop; CSV import remains a fallback. The
@@ -429,7 +505,8 @@ Recommended flow:
    owned inventory when catalog data is refreshed or removed.
 5. CSV import is available in MVP 1, including in standard mobile browsers.
    The user selects the file; the app cannot silently access an arbitrary
-   file on disk. Keep manual inventory entry available in all cases. Group
+   file on disk. Keep Manual entry available for catalog lookup in all cases;
+   missing cards cannot be manually added while a catalog is loaded. Group
    import and refresh below search in a collapsible section: closed by default
    when a catalog is saved, open when no catalog is available or when an
    import/refresh fails. Keep the search visible and mobile filters in a
@@ -481,30 +558,35 @@ Manual card entry belongs to owned inventory, not to in-app catalog editing.
 The catalog comes from official-site scraper output or a file import; a user
 may edit a file and import it into the catalog. A user-edited import must not
 be presented as verified official data: retain its import provenance and keep
-it distinct from official-source data where possible.
+it distinct from official-source data where possible. The MVP 3 catalog-only
+variant decision above applies to inventory entry and scanning; it does not
+remove the existing CSV import workflow or grant users an in-app catalog editor.
 
 ## Discussion priorities and handoff
 
 Use this README as the shared handoff for new chats. The
 [MVP 1 archive](docs/mvp-1.md) holds the original development plan; this
 section tracks current decisions.
-Current priority: **13 - MVP 3 scope remains open; 14 - printing discussion;
-15 - approved Catalog single-card scan workflow**.
+Current priority: **13 - MVP 3 scope remains open; 14 - catalog-only variants
+and one-page Manual entry agreed; 15 - approved Catalog single-card scan
+workflow**.
 MVP 1 is closed for local development. Inventory editing, backup/restore, and
 selling posts are implemented and accepted. F7 was moved to the backlog.
 F2 expanded the public CSV's embedded printings without guessing identities;
 the implementation is verified and uses direct commit to `main` as its
 completion point. MVP 2 is closed and merged into `main`; MVP 3 F32-F35 and
 F37 are implemented and Ready for review, with optional F36 polish also
-implemented.
-The user still wants to add MVP 3 items, and printing has not yet been
-discussed as a release decision. Do not treat the current scope as final.
+implemented; F38-F49 are also Ready for review.
+The user still wants to add MVP 3 items. The catalog-only variant rule is
+agreed; F38-F44 and F46-F49 are P0 and Ready for review. F45 is P1 and also
+Ready for review. Manual entry now has one page and Save; direct Catalog Add
+is separate. Do not treat the current scope as final.
 
 | Priority | Topic | Status | Decision or next step |
 | --- | --- | --- | --- |
-| 13 | MVP 3 scope | In discussion | Existing scope: shared search field and empty-query behavior (F32), reusable results section (F33), reusable tile with context actions (F34), separate Catalog tools (F35), optional compact mobile navigation/collapsible utilities (F36), and Catalog single-card scan workflow (F37). F32-F35 and F37 are P0; F36 is P1 and does not block release. F32-F37 are Ready for review; no MVP 3 feature commit, PR or merge is claimed. The user still wants to add items; new scope is not yet decided. |
-| 14 | Printing discussion | In discussion | Discuss explicit known-variant selection versus a separate confirmation step, when to retain unknown, and whether Manual entry and Add card should become one screen. No change to current confirmation behavior is approved. |
-| 15 | Catalog single-card scan workflow | Decided | F37 is approved as a Catalog-only slice and Ready for review: keep photo/evidence available through quantity entry, open matched base cards directly (even when variants are ambiguous), and offer retry/manual entry directly for no-match/unreadable scans. Distinguish suggestions from explicit choices. Keep physical confirmation and unknown behavior unchanged; bulk and other workspaces are outside this slice. |
+| 13 | MVP 3 scope | In discussion | Existing scope: shared search field and empty-query behavior (F32), reusable results section (F33), reusable tile with context actions (F34), separate Catalog tools (F35), optional compact mobile navigation/collapsible utilities (F36), and Catalog single-card scan workflow (F37). F38-F44 and F46-F49 are P0; F36 and F45 are P1 and do not block release. F32-F49 are Ready for review. The user still wants to add items; new scope is not final. |
+| 14 | Printing discussion | In discussion | Agreed: the catalog is the only source of variants; users may select an available base as fallback, but no base or unknown printing is invented when none is listed. F39/F41 make Manual entry one page with Save as its explicit action; there is no separate confirmation there. F40 makes a loaded catalog authoritative for Manual entry and removes its unknown override; only an empty catalog allows manual inventory creation. F42 removes Condition globally and deletes stored values. |
+| 15 | Catalog single-card scan workflow | Decided | F37 is approved as a Catalog-only slice and Ready for review: keep photo/evidence available through quantity entry, open matched base cards directly (even when variants are ambiguous), and offer retry/manual entry directly for no-match/unreadable scans. Distinguish suggestions from explicit choices. F39 removes the second confirmation only when a listed known variant is explicitly selected; bulk and other workspaces are outside this slice. |
 
 Status values: `Not started`, `In discussion`, `Decided`, or `Deferred`.
 If a topic changes priority, update the table and current-priority line.
@@ -576,10 +658,11 @@ catalog automatically. To deploy after verifying publishing rights, select
 **GitHub Actions** under **Settings → Pages**, then run **GitHub Pages** from
 the repository's **Actions** tab on `main`. The workflow does not enable Pages
 or publish from this working copy. It uploads the public catalog and OCR
-assets along with the app; no artwork is bundled by the workflow. The local
-Git ref `origin/main` is `0170ceb` (`Delete .github/workflows/pages`); the
-workflow exists in this checkout, but no live GitHub workflow or deployment
-was verified.
+assets along with the app; no artwork is bundled by the workflow. The
+historical local ref `0170ceb` (`Delete .github/workflows/pages`) did not
+contain the workflow; the local `origin/main` reference at the latest
+inspection was `332da49`, and the workflow exists in this checkout. No live
+GitHub workflow or deployment was verified.
 See [MVP 1 hosting and first-load performance](docs/mvp-1.md#mvp-1-hosting-and-first-load-performance)
 for the historical recommendation.
 
@@ -606,10 +689,13 @@ It covered camera-assisted
 entry, manual deck building/import-export, catalog variant grouping with an
 artwork gallery, direct scraper-extension refresh, and better selling-post
 templates. MVP 3 adds shared search, results and tile presentation, separate
-Catalog tools and compact mobile navigation; F32-F37 are Ready for review.
+Catalog tools and compact mobile navigation; F32-F49 are Ready for review.
 F37 is the approved Catalog single-card scan workflow.
 The sidebar currently displays `One Piece / MVP 2` as a product label;
-MVP 3 work is present in the checkout but has not been merged or closed.
+MVP 3 F32-F37 work is present and committed on `main`; F38-F48 are committed
+on `mvp3-catalog-variant-fallback` in `0946a58` and `f6a7791`. F49 is
+implemented and verified but uncommitted. No MVP 3 feature PR or merge is
+verified and the release is not closed.
 There is no backend or account system. The earlier `tcg-onepiece` project
 remains a separate historical/data reference and has not been modified;
 `deck-dominion-docks` is the primary frontend reference.
@@ -617,14 +703,14 @@ remains a separate historical/data reference and has not been modified;
 | Area | Current implementation |
 | --- | --- |
 | Public catalog | `public/catalog/one-piece.csv` is copied to the build as a static asset, not bundled in JavaScript. Its 3,031 top-level IDs expand to 5,256 distinct printings. When no saved catalog exists, the app automatically fetches and saves it in the browser. A saved catalog is reused on reload; **Refresh public catalog** explicitly fetches it again and preserves inventory and existing printing identities. The public source is labeled `public:one-piece.csv`. No deployment or permission to publish the data/images is implied or verified. |
-| Local CSV import | Imports a scraper CSV or separate series files. Validates the whole file before applying it, merges with the existing catalog, and retains the previous catalog and inventory on failure. Expands embedded source variants and also supports one row per printing. Reimporting the same filename refreshes matching series while retaining other series. The scraper's current-page CSV is supported; its bulk JSON is not imported because it consolidates variants under base IDs. |
-| Catalog browsing | Name/card ID search and set/variant filters operate on the full saved catalog. The grid initially shows 48 results, with **Show more cards** to load additional results; search and filters reset that limit. Card tiles show name, ID, set, variant, matching owned badges, an optional image with a placeholder fallback, and a separate plus-only **Add to inventory** action. The tile opens details without a visible Details button. Structured set data is displayed as readable names, not raw JSON. |
+| Local CSV import | Imports a scraper CSV or separate series files. Validates the whole file before applying it, merges with the existing catalog, and retains the previous catalog and inventory on failure. Expands embedded source variants and also supports one row per printing. Reimporting the same filename refreshes matching series while retaining other series. The scraper's current-page CSV is supported; its bulk JSON is not imported because it consolidates variants under base IDs. Catalog tools offer a downloadable reference CSV with fictional example rows; it is not automatically imported. |
+| Catalog browsing | Name/card ID search and Set/Artwork filters operate on the full saved catalog. Mobile starts with 24 results and increments by 24; desktop starts with 48 and increments by 48. **Show more cards** preserves scroll/focus; search and filters reset the limit. At 360–700px mobile uses three artwork-led columns, and 320px uses two. Mobile tiles show ID and compact artwork/group information; full names stay in details and accessible labels. Desktop retains full tile text. Tiles show matching owned badges, an optional image with a placeholder fallback, and a separate plus-only **Add to inventory** action at the artwork's bottom-right. The tile opens details without a visible Details button. Structured set data is displayed as readable names, not raw JSON. |
 | Card details | Open from catalog or inventory tiles without adding anything. A centered desktop dialog (up to 800px wide) and full-screen mobile panel show larger artwork when available, known card/set/variant data, owned copies and tracked rows, and other catalog printings for the same game and card ID. The panel offers **Add to inventory** separately; **Close** stays visible while scrolling, and closing or pressing Escape restores focus without resetting search or filters. Direct card URLs are not implemented. |
-| Printing selection | Catalog cards require confirmation of the exact printing or an explicit unknown choice. Source variants remain distinct; an image alone never establishes identity. Raw structured set data is preserved separately, and a matching variant/image can identify the relevant set. All 3,031 legacy top-level IDs and aliases for previously unknown/flat base entries are preserved; manual entries receive their own stable IDs. |
-| Inventory | Add from the catalog or via manual entry in a centered desktop dialog (up to 640px) or full-screen mobile panel; **Close** and the primary action stay visible while scrolling. Manual entry continues in the same dialog. Closing, Escape, or saving restores focus to the opener without resetting browsing state; closing discards unsaved fields. Record positive quantity and optional language, condition, finish/treatment, storage location, and notes. Language is entered in Manual entry or edited from Inventory; it is not repeated in Add card. If the same printing and tracked details match an existing row, choose to increase it or create a separate row. Owned rows persist in IndexedDB, can be searched and filtered, and show total copies and distinct printings. Edit rows from inventory tiles or card details; removal requires explicit confirmation, and failed writes retain existing data. |
+| Printing selection | Direct Catalog Add saves a single known printing without a second confirmation. The Set field is preselected from the clicked tile or gallery and can switch to any other listed set for the same card; artwork choices follow the selected set. Grouped tiles require an explicit artwork choice in Add; card details also require that choice if it was not selected in the gallery. Changing to a set with multiple artworks clears the choice; a sole artwork is selected by choosing that set. Confirmation or an explicit unknown choice remains for catalog records that do not establish exact artwork. In Manual entry, Save is the explicit action; no separate confirmation or Mark printing as unknown action is shown. A loaded catalog restricts Manual entry to listed cards; when none is loaded, manual inventory creation remains available. Source variants remain distinct; an image alone never establishes identity. Raw structured set data is preserved separately, and a matching variant/image can identify the relevant set. All 3,031 legacy top-level IDs and aliases for previously unknown/flat base entries are preserved; manual entries receive their own stable IDs. |
+| Inventory | Add from the catalog or via manual entry in a centered desktop dialog (up to 640px) or full-screen mobile panel; **Close** and the primary action stay visible while scrolling. Manual entry stays on one page with Save to inventory. Closing, Escape, or saving restores focus to the opener without resetting browsing state; closing discards unsaved fields. Record positive quantity and optional language, finish/treatment, storage location, and notes. Condition is removed globally; legacy stored values are deleted. Language is entered in Manual entry, edited from Inventory, or selected when adding from Catalog tiles or card details in either workspace. If the same printing and tracked details match an existing row, choose to increase it or create a separate row. Known catalog-backed rows for the same game and card ID are grouped across sets for display only; grouped tiles use a title/ID header and total copies without a representative image. The collapsed-by-default Owned artwork disclosure reveals an artwork grid; each row retains its own set/artwork, quantity and location. Supplied language is shown as a compact upper-left badge (EN/JP); an icon-only Remove action sits upper-right, with a smaller visual and 44px tap target, and requires confirmation. Minus/quantity/plus controls adjust only that row; minus is disabled at one and last-copy removal remains confirmed through trash. Grouped rows are edited through artwork details; single-row tiles also retain direct Edit. Unknown/custom rows stay separate. Owned rows persist in IndexedDB, can be searched and filtered, and show total copies and distinct printings. Removal requires explicit confirmation, and failed writes retain existing data. |
 | Inventory backup/restore | Export inventory to versioned JSON and view the last export in **My Inventory**. Import validates the entire backup before displaying an add/unchanged/conflict/removal preview. Merge is the default; conflicts offer keep current, use imported, or edit manually without summing quantities. Replacement requires confirmation. Custom and explicitly unknown printing data is retained; catalog and post history are not part of this backup. |
 | Selling posts | The **Selling posts** workspace selects multiple catalog cards whether owned or not, with independent positive quantities and optional seller-entered individual prices and language. Selected cards start expanded, show inline fields without a separate Edit or Save action, and offer Remove in the heading. Edit title, card fields, payment, shipping, notes, and the generated plain text before copying. The editable default template and named templates are saved locally only on request; generated posts enter local history only through explicit **Save post**. View, reopen, copy, and delete saved posts without modifying inventory or catalog. The app does not publish or track outcomes. |
-| UI and failures | Responsive navigation and filters (left sidebar on desktop, collapsible on mobile), accessible loading/empty/error states, and collapsible local-storage warnings with a visible heading. Failed public loads retain any saved catalog and offer retry or manual import; failed inventory writes are surfaced without claiming success. |
+| UI and failures | Responsive navigation and filters (left sidebar on desktop, collapsible on mobile), accessible loading/empty/error states, and collapsible local-storage warnings with a visible heading. Failed public loads retain any saved catalog and offer retry or manual import; failed inventory writes are surfaced without claiming success. Successful inventory writes show a temporary, non-blocking toast. |
 | MVP 2 workspaces | **Scan cards** in Catalog, Selling posts and Decks opens capture/upload and on-device OCR with explicit **One card** (default) and **Multiple cards** choices. **Decks** provides named lists, owned comparisons and versioned import/export; catalog tiles group variants within a set and details show a printing/artwork gallery. The scraper extension is available under **Import / refresh catalog**; selling posts include named templates and single-card/bundle presets. |
 | MVP 3 refinements | Shared search, result states and card tiles across surfaces; separate collapsible Catalog tools; icon-only mobile navigation and collapsible local warnings/backup; Catalog single-card scan opens Manual entry directly with local photo/evidence. Selling-post single-card scans group possible matches, require explicit variant selection, and offer **Add to draft**; quantity defaults to 1, language defaults to Japanese (JP), and price is optional. Selected-card edits apply directly to the draft. |
 
@@ -636,12 +722,14 @@ is implied or verified.
 ### Next action and implementation handoff
 
 - **Start next:** MVP 2 F8-F31 were reviewed and merged into `main` through
-  PR #1 (`4e4a042`); no scoped gaps were found. MVP 3 F32-F37 are
-  implemented and Ready for review. The user wants to add more MVP 3 items
-  and discuss printing before finalizing scope. Continue planning and record
-  new decisions here; do not mark MVP 3 Done or merge it as a final release.
-  Use the agreed feature-branch/PR workflow when ready; no MVP 3 feature
-  commit, PR or merge is claimed.
+  PR #1 (`4e4a042`); no scoped gaps were found. MVP 3 F32-F49 are
+  implemented and Ready for review; the user wants to add more items.
+  F38-F42 cover catalog authority, printing selection and one-page Manual entry.
+  F43-F48 cover scan/UI consistency, inventory grouping and mobile Catalog.
+  F49 adds Set selection to Catalog Add and standardizes visible Artwork
+  terminology; it is uncommitted. Review F38-F49 as a slice, then decide whether
+  MVP 3 stays open for more items. Do not mark it Done or merge it as a final
+  release. No MVP 3 feature PR or merge is verified.
 - **Ready in parallel:** F32 establishes the shared search behavior; F33 and
   F34 should coordinate their presentation contracts. F35 can be independent
   of those contracts after the Catalog tools boundary is agreed. F7 is in the
@@ -649,7 +737,10 @@ is implied or verified.
 - **Planning lead / README owner:** this planning chat. F2 implementation
   lead: `Expand catalog printings` (`59478566-cb9e-4831-942b-82d59823a8b7`).
   MVP 2 implementation is complete and merged; the current coordinator owns
-  MVP 3 planning and integration.
+  MVP 3 planning and integration. The active planning session owns this
+  README; implementation reports status and verification rather than rewriting
+  the plan independently. A documentation-only approval does not authorize
+  implementation.
 - **Assignment and reporting:** planning coordinates assignments and owns
   the README; implementation reports back. This chat does not automatically
   receive results from a separate implementation chat; relay its summary when
@@ -658,9 +749,17 @@ is implied or verified.
   needed merely to create a hierarchy.
 - **Branch / worktree:** `main` is the baseline (`a2951f4` before F2);
   `origin` is configured as `https://github.com/ljtgaming/tcg-app.git`.
-  At the 2026-12-26 inspection, local `main` was at `a47e0e9` (`chore: init
-  mvp 3`), one ahead of the local `origin/main` reference (`0170ceb`);
-  the MVP 3 implementation and README changes were uncommitted.
+  At the 2026-12-26 inspection, local `main` and the local `origin/main`
+  reference were at `332da49` (`chore: partial mvp 3`), with a clean
+  worktree and no divergence. MVP 3 source changes are committed at
+  `a47e0e9` and `332da49` on `main`. At the 2026-12-27 inspection, local
+  `main` and `origin/main` still referenced `332da49`; the active branch
+  `mvp3-catalog-variant-fallback` was at `f6a7791` (`chore: improve UI for
+  catalog`), with parent `0946a58` (`chore: mvp 3 enchanments and bugs`).
+  F38-F47 are in `0946a58` (including the initial expanded F47 default);
+  `f6a7791` adds F48 and changes F47 to collapsed by default. F49 is uncommitted
+  on that branch. No MVP 3 feature PR or merge is verified; this is not a live
+  remote or deployment check.
   Use feature branches and PRs for substantial future
   changes, then merge to `main`; small fixes and README-only updates may
   commit directly. F2 is the explicitly agreed direct-commit exception:
@@ -697,7 +796,14 @@ Recent entries are below. The full historical log is retained in
 | 2026-12-26 | The user clarified that the selected-card heading itself should offer the scan-match workflow, including editable fields and Save. | Selected cards briefly offered inline set/variant, quantity, language and price controls with Save. The next change removed selected-card Save and the separate Edit dialog; edits now apply directly. |
 | 2026-12-26 | The user asked to remove Edit, the selected-card summary and selected-card Save, and move Remove into the match toggle. | Selected cards edit their fields directly in the draft without a Save action; the separate Edit button and summary are removed. Remove is inside the match-toggle wrapper but remains a separate, keyboard-accessible button. The scan picker retained Save at that point only. |
 | 2026-12-26 | The user asked to rename the action inside the scan match content to Add to draft. | The single-card Selling-post scan action is labeled **Add to draft**; it still adds only to the draft after an exact variant is selected. |
-| 2026-12-26 | The user requested a README-to-repository check and documentation update. | Compared the active README with source, tests, workflow and local Git refs. Updated stale selected-card, scan action, release and verification descriptions; implementation files were not changed by this documentation update. Current checks: lint, type-check, build, 214 unit/component tests and 49 Chromium tests passed; `git diff --check` passed. No MVP 3 feature commit, PR, merge or public deployment is claimed. |
+| 2026-12-26 | The user requested a README-to-repository check and documentation update. | Compared the active README with source, tests, workflow and local Git refs. Updated stale selected-card, scan action, release and verification descriptions; implementation files were not changed by this documentation update. Checks at that point: lint, type-check, build, 214 unit/component tests and 49 Chromium tests passed; `git diff --check` passed. No MVP 3 feature commit, PR, merge or public deployment was claimed at that time. |
+| 2026-12-26 | The user clarified catalog-only variants and approved a README-only update for the updated planning workflow. | The catalog is the only source of variants. Users can select a base fallback only when the catalog provides it; if no base exists, show only listed options and do not invent a base or unknown printing. Existing inventory is preserved. F38 is proposed, Not started, with priority and implementation unapproved. Separate confirmation and a single-screen manual/add flow remain open. Git inspection found MVP 3 source commits `a47e0e9` and `332da49` on `main`, matching local `origin/main` at `332da49`; no MVP 3 feature PR/merge or public release is verified. No implementation was authorized by this documentation update. |
+| 2026-12-26 | The user approved the F38 recommendations for implementation. | F38 is P0, Ready for review: known catalog cards use listed variants only; a base is available only when supplied. Ambiguous catalog choices cannot continue as a manual/unknown printing. Entirely absent catalog cards still support manual inventory entry; prior inventory and separate physical confirmation are preserved. Lint, type-check, build, 216 unit/component tests, 54 Chromium tests and `git diff --check` passed. The feature branch is `mvp3-catalog-variant-fallback`; no commit, PR, merge or release was claimed at that point. F38 was later committed in `0946a58`. |
+| 2026-12-26 | The user approved removing redundant Manual-entry printing confirmation. | F39 is P0, Ready for review: explicitly selecting a listed known variant counts as confirmation, including after a single-card scan. Suggestions, sole auto-prefills and unspecified catalog variants still require confirmation; direct Catalog Add and bulk review are unchanged. An optional Mark printing as unknown action remained for explicit selections at that point; F40 subsequently removed it from Manual entry. Lint, type-check, build, 218 unit/component tests, 54 Chromium tests and `git diff --check` passed. |
+| 2026-12-26 | The user clarified that a loaded catalog is authoritative and approved the corresponding Manual-entry change. | F40 is P0, Ready for review: absent cards cannot be added through Manual entry while a catalog is loaded; refresh/import is the route for missing cards. Manual-derived Add no longer offers Mark printing as unknown. Inventory-only manual creation remains when no catalog is loaded; existing manual/unknown inventory is preserved. Direct Catalog Add and bulk review are unchanged. Lint, type-check, build, 220 unit/component tests, 54 Chromium tests and `git diff --check` passed. |
+| 2026-12-27 | The user requested one-page Manual entry, no separate confirmation there, and global removal/deletion of Condition. | F41/F42 are P0 and Ready for review. Manual entry saves on one page; Save is the explicit action, including scan suggestions. Condition is removed from UI, model and backup output; IndexedDB version 2 deletes legacy values without deleting or merging rows. Lint, type-check, build, 222 unit/component tests, 54 Chromium tests and `git diff --check` passed. No commit, PR or release was claimed at that point; F41/F42 were later committed in `0946a58`. |
+| 2026-12-27 | The user requested consistent scan controls, uniform Catalog tiles, a temporary inventory-save message, grouped Inventory artwork, and a mobile Catalog grid. | F43-F48 are Ready for review. F43-F47 are in `0946a58`; `f6a7791` adds F48 and changes F47 to collapsed by default. The grouped Inventory rows remain distinct. F48 uses three mobile columns from 360px, two at 320px, and 24 mobile cards per page; desktop remains 48. |
+| 2026-12-27 | The user requested Set selection from Catalog Add and consistent Artwork terminology. | F49 is P0 and Ready for review; it is uncommitted. The selected tile/gallery set is preselected, other listed sets remain selectable, and only that set's artwork is shown. The visible term is Artwork; source variant fields/IDs and saved template tokens remain compatible. Lint, type-check, build, 230 unit/component tests, 65 Chromium tests and `git diff --check` passed. No feature PR or merge is verified. |
 
 ### Local development and verification
 
@@ -712,11 +818,22 @@ Recent entries are below. The full historical log is retained in
   persistence, public CSV loading without refetch on reload, and mobile/desktop
   viewport behavior, including centered desktop details, full-screen mobile
   details, and persistent Close and inventory-entry actions when scrolling.
-  Current verification (2026-12-26): lint, type-check and build passed;
-  214 unit/component tests and 52 Chromium tests passed; `git diff --check`
+  F38-F42 verification (2026-12-27): lint, type-check and build passed;
+  222 unit/component tests and 54 Chromium tests passed; `git diff --check`
   passed. The browser suite includes selected Selling-post headings at 320px,
-  375px and 1100px. The separate scraper extension repository's tests were
-  not rerun for this documentation check.
+  375px and 1100px and F38 base-present/base-absent behavior at 375px and
+  1280px. The Catalog artwork action overlay was also verified at 320px, 375px
+  and 1280px: 223 unit/component tests and 57 Chromium tests passed, as did
+  lint, type-check, build and `git diff --check`. F43-F45 were also verified:
+  224 unit/component tests and 57 Chromium tests passed, plus lint, type-check,
+  build and `git diff --check`. F46 was also verified: 225 unit/component tests
+  and 57 Chromium tests passed, plus lint, type-check, build and `git diff
+  --check`. F47 was verified with 227 unit/component tests and 59 Chromium tests,
+  plus lint, type-check, build and `git diff --check`. F48 was verified with
+  227 unit/component tests and 63 Chromium tests, plus lint, type-check, build
+  and `git diff --check`. F49 was verified with 230 unit/component tests and
+  65 Chromium tests, plus lint, type-check, build and `git diff --check`.
+  The separate scraper extension repository's tests were not rerun.
 
 Catalog import expects `cardId` and/or `name`; it recognizes scraper fields
 `cardset` and `image`, and optional `setId`, `sourceVariantId`/`variantId`,
@@ -728,13 +845,15 @@ printing from an image alone.
 Multiple files add to the local catalog; a failed file leaves the previous
 catalog and inventory unchanged. When no source variant is supplied, ambiguous
 records are visibly unknown; an image is never the sole proof of a printing.
-The inventory database is version 1 with independent `inventory` and `catalog`
-object stores. Reimporting the same filename refreshes matching series while
+The inventory database is version 2 with independent `inventory` and `catalog`
+object stores. Version 2 deletes legacy Condition values without deleting or
+merging rows. Reimporting the same filename refreshes matching series while
 retaining other series.
 
 The inventory backup format is versioned JSON with `version`, `exportedAt`,
 and `rows`; it contains owned rows and their printing data, not catalog data or
-selling-post history. Restore validates the whole file before preview. Merge
+selling-post history. Restore validates the whole file before preview; legacy
+Condition fields are accepted in version 1 backups but discarded. Merge
 is the default; conflicts offer keeping the current row, using the imported
 row, or manually editing a resolution. Replacement is separate and requires
 confirmation. The last successful inventory export is shown in the app; it
@@ -745,7 +864,8 @@ and catalog (`tcg-selling-posts`, schema version 2). Decks use their own
 browser-local IndexedDB (`tcg-decks`, schema version 1). The editor's
 default template and named templates support `{{title}}`, `{{payment}}`,
 `{{shipping}}`, `{{notes}}`, and a repeatable `{{#cards}}...{{/cards}}`
-section containing `{{name}}`, `{{cardId}}`, `{{set}}`, `{{variant}}`,
+section containing `{{name}}`, `{{cardId}}`, `{{set}}`, `{{artwork}}` (or the
+compatible `{{variant}}` alias),
 `{{quantity}}`, `{{language}}`, and `{{price}}`. Missing language is omitted
 from output; saved custom templates are not overwritten when this token is
 introduced. Generated and copied posts are not automatically saved; only

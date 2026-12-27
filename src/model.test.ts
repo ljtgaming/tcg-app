@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseCatalog, unknownPrinting } from './catalog';
-import { addToInventory, editInventoryRow, newId, positiveQuantity, printingInventory, relatedPrintings, removeInventoryRow } from './model';
+import { addToInventory, changeInventoryQuantity, editInventoryRow, newId, positiveQuantity, printingInventory, relatedPrintings, removeInventoryRow } from './model';
 import fixture from './fixtures/catalog.csv?raw';
 
 describe('inventory model', () => {
@@ -9,9 +9,9 @@ describe('inventory model', () => {
   it('validates quantity and keeps distinct printings and tracked details separate', () => {
     expect([0, -1, 1.5, '1.5', '', '1e2'].map(positiveQuantity)).toEqual([undefined, undefined, undefined, undefined, undefined, undefined]);
     expect(positiveQuantity('2')).toBe(2);
-    const first = addToInventory([], printings[0], 2, { condition: 'Near Mint' });
-    const second = addToInventory(first, printings[1], 1, { condition: 'Near Mint' });
-    const third = addToInventory(second, printings[0], 1, { condition: 'Played' });
+    const first = addToInventory([], printings[0], 2, { location: 'Binder' });
+    const second = addToInventory(first, printings[1], 1, { location: 'Binder' });
+    const third = addToInventory(second, printings[0], 1, { location: 'Box' });
     expect(third).toHaveLength(3);
     expect(new Set(third.map((row) => row.id)).size).toBe(3);
   });
@@ -25,16 +25,28 @@ describe('inventory model', () => {
   });
 
   it('edits only the selected row and preserves its printing and other rows', () => {
-    const original = addToInventory([], printings[0], 2, { language: 'English', condition: 'Near Mint', notes: 'Old' });
-    const rows = addToInventory(original, printings[0], 3, { condition: 'Played' }, undefined, true);
-    const edited = editInventoryRow(rows, rows[0].id, 4, { language: 'Japanese', condition: 'Lightly Played', finish: 'Foil', location: ' Binder ', notes: '' });
-    expect(edited[0]).toEqual({ id: rows[0].id, printing: rows[0].printing, quantity: 4, language: 'Japanese', condition: 'Lightly Played', finish: 'Foil', location: 'Binder', notes: undefined });
+    const original = addToInventory([], printings[0], 2, { language: 'English', notes: 'Old' });
+    const rows = addToInventory(original, printings[0], 3, { language: 'English', location: 'Box' }, undefined, true);
+    const edited = editInventoryRow(rows, rows[0].id, 4, { language: 'Japanese', finish: 'Foil', location: ' Binder ', notes: '' });
+    expect(edited[0]).toEqual({ id: rows[0].id, printing: rows[0].printing, quantity: 4, language: 'Japanese', finish: 'Foil', location: 'Binder', notes: undefined });
     expect(edited[0].printing).toBe(rows[0].printing);
     expect(edited[1]).toBe(rows[1]);
     expect(rows[0]).toEqual(original[0]);
     expect(() => editInventoryRow(rows, rows[0].id, 0, {})).toThrow(/positive whole number/);
     expect(() => editInventoryRow(rows, rows[0].id, 1.5, {})).toThrow(/positive whole number/);
     expect(() => editInventoryRow(rows, 'missing', 2, {})).toThrow(/no longer exists/);
+  });
+
+  it('steps one copy without changing other rows or tracked fields and guards the last copy and maximum', () => {
+    const first = { ...addToInventory([], printings[0], 1, { language: 'English', location: ' Binder ' })[0], id: 'first' };
+    const second = { ...addToInventory([], printings[0], 3, {})[0], id: 'second' };
+    const rows = [first, second];
+    expect(() => changeInventoryQuantity(rows, 'first', -1)).toThrow('Use Remove to delete the last copy.');
+    expect(() => changeInventoryQuantity(rows, 'missing', 1)).toThrow('The selected inventory row no longer exists.');
+    expect(changeInventoryQuantity(rows, 'first', 1)).toEqual([{ ...first, quantity: 2 }, second]);
+    expect(changeInventoryQuantity(rows, 'second', -1)).toEqual([first, { ...second, quantity: 2 }]);
+    expect(() => changeInventoryQuantity([{ ...first, quantity: Number.MAX_SAFE_INTEGER }], 'first', 1)).toThrow('The resulting quantity is too large.');
+    expect(rows).toEqual([first, second]);
   });
 
   it('removes only the selected row without merging or changing manual and unknown identities', () => {

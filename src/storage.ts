@@ -1,7 +1,8 @@
 import type { Catalog, InventoryRow } from './model';
+import { withoutLegacyCondition } from './model';
 
 const databaseName = 'tcg-inventory';
-const databaseVersion = 1;
+const databaseVersion = 2;
 const inventoryStore = 'inventory';
 const catalogStore = 'catalog';
 
@@ -11,10 +12,22 @@ function openDatabase(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
     if (!globalThis.indexedDB) { reject(new Error('IndexedDB is unavailable in this browser.')); return; }
     const request = indexedDB.open(databaseName, databaseVersion);
-    request.onupgradeneeded = () => {
+    request.onupgradeneeded = (event) => {
       const db = request.result;
       if (!db.objectStoreNames.contains(inventoryStore)) db.createObjectStore(inventoryStore, { keyPath: 'id' });
       if (!db.objectStoreNames.contains(catalogStore)) db.createObjectStore(catalogStore);
+      if (event.oldVersion < 2) {
+        const store = request.transaction?.objectStore(inventoryStore);
+        if (store) {
+          const cursor = store.openCursor();
+          cursor.onsuccess = () => {
+            const current = cursor.result;
+            if (!current) return;
+            if (Object.hasOwn(current.value, 'condition')) current.update(withoutLegacyCondition(current.value));
+            current.continue();
+          };
+        }
+      }
     };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error || new Error('Could not open local storage.'));
@@ -42,13 +55,13 @@ async function run<T>(store: Store, mode: IDBTransactionMode, action: (store: ID
 }
 
 export function readInventory(): Promise<InventoryRow[]> {
-  return run(inventoryStore, 'readonly', (store) => store.getAll()) as Promise<InventoryRow[]>;
+  return (run(inventoryStore, 'readonly', (store) => store.getAll()) as Promise<InventoryRow[]>).then((rows) => rows.map(withoutLegacyCondition));
 }
 
 export function saveInventory(rows: InventoryRow[]): Promise<void> {
   return run(inventoryStore, 'readwrite', (store) => {
     store.clear();
-    for (const row of rows) store.put(row);
+    for (const row of rows) store.put(withoutLegacyCondition(row));
     return store.count();
   }).then(() => undefined);
 }

@@ -31,7 +31,7 @@ describe('catalog CSV', () => {
     const missing = parseCatalog('cardId,name,cardset\nX,Example,Set', 'missing.csv').printings[0];
     const base = parseCatalog(embedded([{ sourceCardId: 'X', sourceVariantId: '-', cardset: 'Set' }]), 'base.csv').printings.find((printing) => printing.id.endsWith(',"base",""]'));
     expect(printingLabel(standard)).toBe('Standard');
-    expect(printingLabel(missing)).toBe('Variant not specified');
+    expect(printingLabel(missing)).toBe('Artwork not specified');
     expect(base).toBeDefined();
     if (base) expect(printingLabel(base)).toBe('Standard');
   });

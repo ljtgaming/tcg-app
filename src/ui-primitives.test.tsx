@@ -113,7 +113,7 @@ describe('QuantityField', () => {
 });
 
 describe('PrintingSummary', () => {
-  it('shows separate name, ID, set and variant labels and supports selective visibility', () => {
+  it('shows separate name, ID, set and artwork labels and supports selective visibility', () => {
     const { rerender } = render(<PrintingSummary printing={printing} className="custom-summary" />);
     expect(screen.getByText('Monkey.D.Luffy')).toBeInTheDocument();
     expect(screen.getByText('OP16-015')).toBeInTheDocument();
@@ -132,15 +132,15 @@ describe('PrintingSummary', () => {
     const { rerender } = render(<PrintingSummary printing={{ ...printing, cardId: undefined, setLabel: undefined, variantLabel: undefined, sourceVariantId: undefined }} />);
     expect(screen.getByText('Card ID unknown')).toBeInTheDocument();
     expect(screen.getByText('Set unknown')).toBeInTheDocument();
-    expect(screen.getByText('Variant not specified')).toBeInTheDocument();
+    expect(screen.getByText('Artwork not specified')).toBeInTheDocument();
     expect(screen.queryByText('Unknown printing')).not.toBeInTheDocument();
     rerender(<PrintingSummary printing={{ ...printing, known: false }} />);
     expect(screen.getByText('Foil')).toBeInTheDocument();
     expect(screen.getByText('Unknown printing')).toBeInTheDocument();
     rerender(<PrintingSummary printing={{ ...printing, known: false, variantLabel: undefined, sourceVariantId: undefined }} />);
     expect(screen.getByText('Unknown printing')).toBeInTheDocument();
-    expect(screen.queryByText('Variant not specified')).not.toBeInTheDocument();
+    expect(screen.queryByText('Artwork not specified')).not.toBeInTheDocument();
     rerender(<PrintingSummary printing={{ ...printing, variantLabel: undefined }} />);
-    expect(screen.getByText('Variant p1')).toBeInTheDocument();
+    expect(screen.getByText('Artwork p1')).toBeInTheDocument();
   });
 });
