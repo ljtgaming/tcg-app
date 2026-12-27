@@ -41,7 +41,7 @@ describe('catalog visual grouping', () => {
     expect(detailPrintingGroups({ ...current, origin: 'manual' }, [parallel])).toEqual([]);
   });
 
-  it('keeps catalog set and variant order when the selected printing changes', () => {
+  it('keeps catalog set and artwork order when the selected printing changes', () => {
     const first = printing('first', 'X', 'A', 'p1');
     const second = printing('second', 'X', 'A', 'r1');
     const reprint = printing('reprint', 'X', 'B');

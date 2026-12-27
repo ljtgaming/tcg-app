@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseCatalog, unknownPrinting } from './catalog';
-import { addToInventory, editInventoryRow, newId, positiveQuantity, printingInventory, relatedPrintings, removeInventoryRow } from './model';
+import { addToInventory, changeInventoryQuantity, editInventoryRow, newId, positiveQuantity, printingInventory, relatedPrintings, removeInventoryRow } from './model';
 import fixture from './fixtures/catalog.csv?raw';
 
 describe('inventory model', () => {
@@ -35,6 +35,18 @@ describe('inventory model', () => {
     expect(() => editInventoryRow(rows, rows[0].id, 0, {})).toThrow(/positive whole number/);
     expect(() => editInventoryRow(rows, rows[0].id, 1.5, {})).toThrow(/positive whole number/);
     expect(() => editInventoryRow(rows, 'missing', 2, {})).toThrow(/no longer exists/);
+  });
+
+  it('steps one copy without changing other rows or tracked fields and guards the last copy and maximum', () => {
+    const first = { ...addToInventory([], printings[0], 1, { language: 'English', location: ' Binder ' })[0], id: 'first' };
+    const second = { ...addToInventory([], printings[0], 3, {})[0], id: 'second' };
+    const rows = [first, second];
+    expect(() => changeInventoryQuantity(rows, 'first', -1)).toThrow('Use Remove to delete the last copy.');
+    expect(() => changeInventoryQuantity(rows, 'missing', 1)).toThrow('The selected inventory row no longer exists.');
+    expect(changeInventoryQuantity(rows, 'first', 1)).toEqual([{ ...first, quantity: 2 }, second]);
+    expect(changeInventoryQuantity(rows, 'second', -1)).toEqual([first, { ...second, quantity: 2 }]);
+    expect(() => changeInventoryQuantity([{ ...first, quantity: Number.MAX_SAFE_INTEGER }], 'first', 1)).toThrow('The resulting quantity is too large.');
+    expect(rows).toEqual([first, second]);
   });
 
   it('removes only the selected row without merging or changing manual and unknown identities', () => {

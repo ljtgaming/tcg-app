@@ -83,3 +83,17 @@ test('narrow navigation keeps only icons, accessible names and an active indicat
   await expect(page.locator('.sidebar .brand > div')).toBeVisible();
   expect(await nav.getByRole('button', { name: 'Decks' }).evaluate((button) => getComputedStyle(button, '::after').width)).toBe('3px');
 });
+
+test('mobile navigation stays sticky while scrolling and remains usable', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 650 });
+  await page.evaluate(() => { const spacer = document.createElement('div'); spacer.style.height = '1500px'; document.querySelector('main')?.append(spacer); });
+  const sidebar = page.locator('.sidebar');
+  await expect(sidebar).toHaveCSS('position', 'sticky');
+  await expect(sidebar).toHaveCSS('top', '0px');
+  await page.evaluate(() => window.scrollTo(0, 750));
+  expect((await sidebar.boundingBox())?.y).toBe(0);
+  const nav = page.getByRole('navigation', { name: 'Main navigation' });
+  await nav.getByRole('button', { name: 'My Inventory (0)' }).click();
+  await expect(page.getByRole('heading', { name: 'My inventory.' })).toBeVisible();
+  expect((await sidebar.boundingBox())?.y).toBe(0);
+});

@@ -71,11 +71,11 @@ for (const viewport of [{ width: 320, height: 800, label: 'narrow-mobile' }, { w
     await plus(light).click();
     await expect(page.getByRole('dialog', { name: 'Add Light artwork' })).toBeVisible();
     await expect(details).toHaveCount(0);
-    await expect(page.getByRole('button', { name: /^Select printing Standard/ })).toBeVisible();
-    await expect(page.getByRole('button', { name: /^Select printing Foil/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Select artwork Standard/ })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Select artwork Foil/ })).toBeVisible();
     await page.getByRole('button', { name: 'Save to inventory' }).click();
     await expect(page.getByRole('alert')).toHaveText('Choose an exact printing before saving.');
-    await page.getByRole('button', { name: /^Select printing Standard/ }).click();
+    await page.getByRole('button', { name: /^Select artwork Standard/ }).click();
     await expect(page.getByRole('radio', { name: 'Confirm this exact printing' })).toHaveCount(0);
     await page.keyboard.press('Escape');
     await expect(plus(light)).toBeFocused();

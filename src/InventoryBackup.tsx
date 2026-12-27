@@ -27,8 +27,8 @@ const printingFields = {
   setId: 'Set ID',
   setLabel: 'Set label',
   sourceSet: 'Source set',
-  sourceVariantId: 'Source variant ID',
-  variantLabel: 'Variant label',
+  sourceVariantId: 'Source artwork ID',
+  variantLabel: 'Artwork label',
   imageReference: 'Image reference',
 } as const;
 

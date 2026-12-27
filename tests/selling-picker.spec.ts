@@ -45,7 +45,7 @@ for (const width of [375, 1100]) {
     await expect(editor.getByRole('button', { name: 'Remove Monkey.D.Luffy' })).toHaveCount(0);
     await expect(choice.getByRole('button', { name: 'Add to draft' })).toBeDisabled();
     await choice.getByRole('combobox', { name: 'Set' }).selectOption({ label: 'Romance Dawn' });
-    await choice.getByRole('button', { name: /Select variant Foil/ }).click();
+    await choice.getByRole('button', { name: /Select artwork Foil/ }).click();
     await choice.getByRole('spinbutton', { name: 'Quantity' }).fill('2');
     await choice.getByRole('textbox', { name: 'Individual price (optional)' }).fill('PHP 80');
     await choice.getByRole('button', { name: 'Add to draft' }).click();
@@ -57,7 +57,7 @@ for (const width of [375, 1100]) {
     await expect(selected.locator('..')).toHaveClass(/secondary camera-entry-match-toggle/);
     await expect(selected).toHaveAttribute('aria-expanded', 'true');
     const selectedRow = selected.locator('..').locator('..');
-    await expect(selectedRow.getByRole('button', { name: /Select variant Foil/ })).toHaveAttribute('aria-pressed', 'true');
+    await expect(selectedRow.getByRole('button', { name: /Select artwork Foil/ })).toHaveAttribute('aria-pressed', 'true');
     await expect(selectedRow.getByRole('spinbutton', { name: 'Quantity' })).toHaveValue('2');
     await expect(selectedRow.getByRole('combobox', { name: 'Language' })).toHaveValue('JP');
     await expect(selectedRow.getByRole('textbox', { name: 'Individual price (optional)' })).toHaveValue('PHP 80');

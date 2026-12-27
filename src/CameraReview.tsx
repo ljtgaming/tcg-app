@@ -178,7 +178,7 @@ export default function CameraReview({ catalog, onConfirm, onCancel, showLanguag
           {!row.printing && !options.length && <p className="camera-entry-hint">No suggestions are available.</p>}
           {row.printing?.origin === 'catalog' && <button type="button" className="secondary" disabled={saving} onClick={() => change(row.id, { printing: cameraReviewUnknown(), choice: 'unknown', correcting: false, query: '' })}>Use unknown card instead</button>}
         </div>}
-        {row.matches.length > 1 && <p className="camera-entry-hint">More than one printing may match. Select the exact set and variant.</p>}
+        {row.matches.length > 1 && <p className="camera-entry-hint">More than one printing may match. Select the exact set and artwork.</p>}
         <fieldset><legend>Printing confirmation</legend>
           <label><input type="radio" name={`printing-${row.id}`} checked={row.choice === 'confirmed'} disabled={saving || !row.printing || row.printing.origin === 'manual'} onChange={() => change(row.id, { choice: 'confirmed' })} /> Confirm this exact printing</label>
           <label><input type="radio" name={`printing-${row.id}`} checked={row.choice === 'unknown'} disabled={saving} onChange={() => markUnknown(row)} /> Mark printing as unknown</label>
@@ -187,7 +187,7 @@ export default function CameraReview({ catalog, onConfirm, onCancel, showLanguag
           <label>Card name<input aria-label={`Card name for card ${index + 1}`} value={row.printing.name} disabled={saving} onChange={(event) => manualField(row, 'name', event.target.value)} /></label>
           <label>Card ID (if known)<input aria-label={`Card ID for card ${index + 1}`} value={row.printing.cardId || ''} disabled={saving} onChange={(event) => manualField(row, 'cardId', event.target.value)} /></label>
         </div>}
-        {row.printing && !row.printing.known && row.printing.origin === 'catalog' && <p className="camera-entry-hint">The catalog does not establish an exact variant. Confirm only if you can independently identify it.</p>}
+        {row.printing && !row.printing.known && row.printing.origin === 'catalog' && <p className="camera-entry-hint">The catalog does not establish exact artwork. Confirm only if you can independently identify it.</p>}
         {row.recognition.text.trim() && <details className="camera-entry-text"><summary>Recognized text</summary><pre>{row.recognition.text}</pre></details>}
       </li>;
     })}</ol>}

@@ -12,7 +12,7 @@ const ids = (printing: Printing) => [printing.cardId, printing.sourceCardId].fil
 
 export function manualSetValue(printing: Printing): string { return displaySet(printing) || printing.setId || ''; }
 export function manualVariantValue(printing: Printing): string { return printing.variantLabel || (printing.sourceVariantId && /^(standard|base)$/i.test(printing.sourceVariantId) ? 'Standard' : printing.sourceVariantId) || (printingVariantLabel(printing) === 'Standard' ? 'Standard' : ''); }
-export function manualVariantLabel(printing: Printing): string { return manualVariantValue(printing) || 'Variant not specified'; }
+export function manualVariantLabel(printing: Printing): string { return manualVariantValue(printing) || 'Artwork not specified'; }
 
 function cardKey(printing: Printing): string {
   return printing.cardId ? `id:${JSON.stringify([normalized(printing.cardId), normalized(printing.name)])}` : `name:${normalized(printing.name)}`;

@@ -1,0 +1,3 @@
+cardId,name,setId,cardset,sourceCardId,sourceVariantId,variant,image
+EXAMPLE-001,Example card,EXAMPLE-01,Example set,EXAMPLE-001,base,Standard,
+EXAMPLE-001,Example card,EXAMPLE-01,Example set,EXAMPLE-001_p1,p1,Foil,

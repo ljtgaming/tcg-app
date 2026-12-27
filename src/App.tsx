@@ -3,7 +3,7 @@ import type { FormEvent } from 'react';
 import { mergeCatalog, parseCatalog, searchCatalog, unknownPrinting } from './catalog';
 import { artworkReferences, detailPrintingGroups, galleryPrintings, groupCatalog, groupInventory } from './catalog-groups';
 import { cardImageConfig } from './images';
-import { addToInventory, displaySet, editInventoryRow, gameId, matchingDetails, newId, optional, positiveQuantity, printingInventory, printingLabel, printingVariantLabel, relatedPrintings, removeInventoryRow, samePrinting, unknownPrintingId } from './model';
+import { addToInventory, changeInventoryQuantity, displaySet, editInventoryRow, gameId, matchingDetails, newId, optional, positiveQuantity, printingInventory, printingLabel, printingVariantLabel, relatedPrintings, removeInventoryRow, samePrinting, unknownPrintingId } from './model';
 import type { Catalog, InventoryRow, Printing, TrackedDetails } from './model';
 import { errorMessage, readCatalog, readInventory, saveCatalog, saveInventory } from './storage';
 import InventoryBackup from './InventoryBackup';
@@ -36,6 +36,7 @@ type ManualPrefill = { name: string; cardId?: string; language?: string; scanned
 const publicCatalogFile = 'one-piece.csv';
 const publicCatalogSource = `public:${publicCatalogFile}`;
 const publicCatalogUrl = `${import.meta.env.BASE_URL}catalog/${publicCatalogFile}`;
+const referenceCatalogUrl = `${import.meta.env.BASE_URL}catalog/import-reference.csv`;
 const catalogPageSize = (width: number) => width <= 700 ? 24 : 48;
 const inventorySaveMessage = 'Saved to inventory on this browser.';
 const inventoryToastDuration = 4000;
@@ -108,14 +109,14 @@ function CardDetails({ printing, rows, related, imageConfig, inactive, onClose, 
           {!!stats.length && <dl className="detail-facts detail-stats" aria-label="Card stats">{stats.map((stat) => <div key={stat.label}><dt>{stat.label}</dt><dd>{stat.value}</dd></div>)}</dl>}
           <dl className="detail-facts detail-printing">
             <div><dt>Set</dt><dd>{setName(printing) || 'Set unknown'}</dd></div>
-            <div><dt>Printing / variant</dt><dd>{printingLabel(printing)}</dd></div>
+            <div><dt>Artwork</dt><dd>{printingLabel(printing)}</dd></div>
           </dl>
           {printing.origin === 'manual' && <p className="hint">Custom inventory entry. It does not edit the catalog.</p>}
-          {printing.origin === 'catalog' && !printing.known && <p className="hint">The exact printing is not confirmed. The source may identify a variant, but it does not establish the physical printing on its own.</p>}
+          {printing.origin === 'catalog' && !printing.known && <p className="hint">The exact printing is not confirmed. The source may identify artwork, but it does not establish the physical printing on its own.</p>}
           {text?.sourceUrl && <a className="detail-source" href={text.sourceUrl} target="_blank" rel="noopener noreferrer">Open catalog source</a>}
         </div>
         <div className="detail-art"><CardArt printing={printing} imageConfig={imageConfig} referenceOverride={selectedArtwork} />
-          {!!printingGroups.length && <section className="artwork-gallery artwork-gallery-printings" aria-label="Printing artwork"><h3>Artwork &amp; variants</h3>{printingGroups.map((group) => <div className="artwork-set" key={group.key}><h4>Set: {group.label}</h4><div>{group.printings.map((item, index) => <button key={item.id} type="button" className="secondary" aria-label={`Show artwork ${index + 1}: ${artworkVariantLabel(item)} (${group.label} · ${printingLabel(item)})`} aria-pressed={item.id === printing.id} onClick={() => { setExplicitPrinting(item.id); onSelect(item); }}><CardArt printing={item} imageConfig={imageConfig} link={false} /><span>Artwork: {artworkVariantLabel(item)}</span>{item.id === printing.id && <span className="artwork-selected" aria-hidden="true">Selected</span>}</button>)}</div></div>)}</section>}
+          {!!printingGroups.length && <section className="artwork-gallery artwork-gallery-printings" aria-label="Printing artwork"><h3>Artwork</h3>{printingGroups.map((group) => <div className="artwork-set" key={group.key}><h4>Set: {group.label}</h4><div>{group.printings.map((item, index) => <button key={item.id} type="button" className="secondary" aria-label={`Show artwork ${index + 1}: ${artworkVariantLabel(item)} (${group.label} · ${printingLabel(item)})`} aria-pressed={item.id === printing.id} onClick={() => { setExplicitPrinting(item.id); onSelect(item); }}><CardArt printing={item} imageConfig={imageConfig} link={false} /><span>Artwork: {artworkVariantLabel(item)}</span>{item.id === printing.id && <span className="artwork-selected" aria-hidden="true">Selected</span>}</button>)}</div></div>)}</section>}
           {images.length > 1 && <section className="artwork-gallery" aria-label="Additional artwork"><h3>Additional artwork</h3><div>{images.map((reference, index) => <button key={reference} type="button" className="secondary" aria-label={`Show artwork image ${index + 1}`} aria-pressed={selectedArtwork === reference || (!selectedArtwork && index === 0)} onClick={() => setArtwork({ printingId: printing.id, reference })}><CardArt printing={printing} imageConfig={imageConfig} referenceOverride={reference} link={false} /><span>Image {index + 1}</span></button>)}</div></section>}
         </div>
         <div className="detail-inventory">
@@ -148,8 +149,8 @@ function restoreScroll(position: number | null) {
 }
 
 const setName = displaySet;
-const variantName = (printing: Printing) => printing.variantLabel || (printing.sourceVariantId ? `Variant ${printing.sourceVariantId}` : undefined);
-const artworkVariantLabel = (printing: Printing) => printing.variantLabel || (printing.sourceVariantId && !/^(base|standard)$/i.test(printing.sourceVariantId) ? printing.sourceVariantId : printingVariantLabel(printing) || 'Variant not specified');
+const variantName = (printing: Printing) => printing.variantLabel || (printing.sourceVariantId ? printingVariantLabel(printing) : undefined);
+const artworkVariantLabel = (printing: Printing) => printing.variantLabel || (printing.sourceVariantId && !/^(base|standard)$/i.test(printing.sourceVariantId) ? printing.sourceVariantId : printingVariantLabel(printing) || 'Artwork not specified');
 const inventoryVariantNames = (row: InventoryRow) => values([variantName(row.printing), row.finish]);
 
 function readFile(file: File): Promise<string> {
@@ -171,8 +172,9 @@ function inventoryAddition(rows: InventoryRow[], printing: Printing, quantity: n
   return addToInventory(rows, printing, quantity, details, target.length && duplicate === 'increase' ? target[0].id : undefined, duplicate === 'separate');
 }
 
-function InventoryFields({ quantity, setQuantity, details, setDetails, rows }: { quantity: string; setQuantity: (value: string) => void; details: TrackedDetails; setDetails: (value: TrackedDetails) => void; rows: InventoryRow[] }) {
+function InventoryFields({ quantity, setQuantity, details, setDetails, rows, showLanguage = false }: { quantity: string; setQuantity: (value: string) => void; details: TrackedDetails; setDetails: (value: TrackedDetails) => void; rows: InventoryRow[]; showLanguage?: boolean }) {
   return <><QuantityField value={quantity} onChange={setQuantity} required error="" />
+    {showLanguage && <LanguageSelect value={details.language} options={rows.map((row) => row.language)} onChange={(value) => setDetails({ ...details, language: storedLanguage(value) || undefined })} />}
     <FinishSelect value={details.finish} options={rows.map((row) => row.finish)} onChange={(value) => setDetails({ ...details, finish: optional(value) })} />
     <label>Storage location<input value={details.location || ''} onChange={(event) => setDetails({ ...details, location: optional(event.target.value) })} /></label>
     <label>Notes<input value={details.notes || ''} onChange={(event) => setDetails({ ...details, notes: event.target.value })} /></label>
@@ -186,7 +188,11 @@ function DuplicateChoices({ matching, duplicate, onChange }: { matching: Invento
   </fieldset>;
 }
 
-function AddForm({ printing, options, rows, initialDetails, evidence, onSave, onClose }: { printing: Printing; options?: Printing[]; rows: InventoryRow[]; initialDetails: TrackedDetails; evidence?: CameraScanEvidence; onSave: (rows: InventoryRow[]) => Promise<void>; onClose: () => void }) {
+function AddForm({ printing, options, catalog, rows, initialDetails, evidence, onSave, onClose }: { printing: Printing; options?: Printing[]; catalog?: Catalog; rows: InventoryRow[]; initialDetails: TrackedDetails; evidence?: CameraScanEvidence; onSave: (rows: InventoryRow[]) => Promise<void>; onClose: () => void }) {
+  const available = [...new Map([...(options || []), ...relatedPrintings(catalog, printing, true), printing].map((item) => [item.id, item])).values()];
+  const sets = manualSetOptions(available);
+  const initialSet = sets.find((set) => set.printings.some((item) => item.id === printing.id))?.key || '';
+  const [setKey, setSetKey] = useState(initialSet);
   const [chosen, setChosen] = useState<Printing | undefined>(options?.length ? undefined : printing);
   const [choice, setChoice] = useState<'confirmed' | 'unknown' | ''>(options?.length ? '' : printing.origin === 'manual' ? 'unknown' : printing.known ? 'confirmed' : '');
   const [quantity, setQuantity] = useState('1');
@@ -195,12 +201,25 @@ function AddForm({ printing, options, rows, initialDetails, evidence, onSave, on
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const current = chosen || printing;
+  const selectedSet = sets.find((set) => set.key === setKey);
+  const artwork = selectedSet?.printings || [];
+  const displayed = chosen || selectedSet?.printings[0] || printing;
   const selected = choice === 'unknown' && current.origin === 'catalog' ? unknownPrinting(current) : choice === 'confirmed' ? { ...current, known: true } : current;
   const tracked = { ...details, notes: optional(details.notes) };
   const matching = chosen ? matchingRows(rows, selected, tracked) : [];
 
   function choose(option: Printing) {
     setChosen(option); setChoice(option.known ? 'confirmed' : ''); setError('');
+  }
+
+  function chooseSet(key: string) {
+    if (key === setKey) return;
+    const next = sets.find((set) => set.key === key);
+    setSetKey(key);
+    const only = next?.printings.length === 1 ? next.printings[0] : undefined;
+    setChosen(only);
+    setChoice(only?.known ? 'confirmed' : '');
+    setError('');
   }
 
   async function submit(event: FormEvent) {
@@ -221,17 +240,18 @@ function AddForm({ printing, options, rows, initialDetails, evidence, onSave, on
     <div className="detail-header"><div><span className="eyebrow">Inventory entry</span><h2 id="add-heading" data-dialog-heading tabIndex={-1}>Add {printing.name}</h2></div><button type="button" className="secondary" onClick={onClose}><Icon name="close" />Close</button></div>
     {evidence && <CameraScanEvidenceView evidence={evidence} />}
     <form className="entry-form" onSubmit={submit}><div className="entry-content">
-    <p>{printing.cardId || 'Card ID unknown'} · {displaySet(printing) || 'Set unknown'} · {chosen ? printingLabel(selected) : 'Choose an exact printing'}</p>
-    {options && <fieldset className="entry-printings"><legend>Choose an exact printing</legend><div>{options.map((option) => <button key={option.id} type="button" className="secondary" aria-label={`Select printing ${printingLabel(option)}${option.sourceCardId ? ` (${option.sourceCardId})` : ''}`} aria-pressed={chosen?.id === option.id} onClick={() => choose(option)}><CardArtwork printing={option} link={false} /><span>{printingLabel(option)}</span>{chosen?.id === option.id && <small>Selected</small>}</button>)}</div></fieldset>}
+    <p>{printing.cardId || 'Card ID unknown'} · {displaySet(displayed) || 'Set unknown'} · {chosen ? printingLabel(selected) : 'Choose artwork'}</p>
+    {printing.origin === 'catalog' && <label>Set<select value={setKey} onChange={(event) => chooseSet(event.target.value)}>{sets.map((set) => <option key={set.key} value={set.key}>{set.label}</option>)}</select></label>}
+    {(artwork.length > 1 || sets.length > 1) && <fieldset className="entry-printings"><legend>Choose artwork</legend><div>{artwork.map((option) => <button key={option.id} type="button" className="secondary" aria-label={`Select artwork ${printingLabel(option)}${option.sourceCardId ? ` (${option.sourceCardId})` : ''}`} aria-pressed={chosen?.id === option.id} onClick={() => choose(option)}><CardArtwork printing={option} link={false} /><span>{printingLabel(option)}</span>{chosen?.id === option.id && <small>Selected</small>}</button>)}</div></fieldset>}
     {chosen && current.origin === 'catalog' && !current.known && <fieldset>
       <legend>Confirm the exact printing</legend>
-      <p className="entry-printing-help">This records whether your physical card matches the set and variant shown. Choose unknown if you cannot verify it; it is tracked separately.</p>
+      <p className="entry-printing-help">This records whether your physical card matches the set and artwork shown. Choose unknown if you cannot verify it; it is tracked separately.</p>
       <label><input type="radio" name="printing" checked={choice === 'confirmed'} onChange={() => setChoice('confirmed')} /> Confirm this exact printing</label>
       <label><input type="radio" name="printing" checked={choice === 'unknown'} onChange={() => setChoice('unknown')} /> Mark printing as unknown</label>
-      <p className="hint">The source does not establish an exact variant. Only confirm it if you can independently identify it; otherwise mark it unknown.</p>
+      <p className="hint">The source does not establish exact artwork. Only confirm it if you can independently identify it; otherwise mark it unknown.</p>
     </fieldset>}
       <div className="form-grid">
-        <InventoryFields quantity={quantity} setQuantity={setQuantity} details={details} setDetails={setDetails} rows={rows} />
+        <InventoryFields quantity={quantity} setQuantity={setQuantity} details={details} setDetails={setDetails} rows={rows} showLanguage />
       </div>
       <DuplicateChoices matching={matching} duplicate={duplicate} onChange={setDuplicate} />
       {error && <p role="alert" className="error">{error}</p>}
@@ -364,6 +384,8 @@ function App() {
   const [visibleLimit, setVisibleLimit] = useState(() => catalogPageSize(window.innerWidth));
   const catalogRequest = useRef(0);
   const catalogRef = useRef<Catalog | undefined>(catalog);
+  const inventoryRef = useRef<InventoryRow[]>([]);
+  const quantityQueue = useRef(Promise.resolve());
   const detailTrigger = useRef<HTMLButtonElement | null>(null);
   const entryTrigger = useRef<HTMLButtonElement | null>(null);
   const entryScroll = useRef<number | null>(null);
@@ -401,7 +423,11 @@ function App() {
 
   useEffect(() => {
     if (!selected && !manual && entryTrigger.current) {
-      entryTrigger.current.focus({ preventScroll: true });
+      const trigger = entryTrigger.current;
+      const label = trigger.getAttribute('aria-label');
+      const replacement = label && Array.from(inventorySearch.current?.closest('.workspace')?.querySelectorAll<HTMLButtonElement>('button[aria-label]') || []).find((button) => button.getAttribute('aria-label') === label);
+      const target = trigger.isConnected ? trigger : replacement || inventorySearch.current;
+      target?.focus({ preventScroll: true });
       restoreScroll(entryScroll.current);
       entryTrigger.current = null;
       entryScroll.current = null;
@@ -431,7 +457,7 @@ function App() {
         setCatalog(catalogResult.value);
         if (!catalogResult.value?.printings.length && catalogRequest.current === 0) void loadPublicCatalog(undefined, true, () => active);
       }
-      if (inventoryResult.status === 'fulfilled') { setInventory(inventoryResult.value); setInventoryReady(true); }
+      if (inventoryResult.status === 'fulfilled') { inventoryRef.current = inventoryResult.value; setInventory(inventoryResult.value); setInventoryReady(true); }
       if (catalogResult.status === 'rejected' || inventoryResult.status === 'rejected') {
         const failure = inventoryResult.status === 'rejected' ? inventoryResult.reason : catalogResult.status === 'rejected' ? catalogResult.reason : undefined;
         setStorageError(`Could not read local data: ${errorMessage(failure)}. Retry or check browser storage settings.`);
@@ -498,6 +524,7 @@ function App() {
     clearInventoryFeedback();
     if (!inventoryReady) throw new Error('Inventory could not be read. Reload or check browser storage before changing inventory so existing data is not overwritten.');
     await saveInventory(rows);
+    inventoryRef.current = rows;
     setInventory(rows);
     setInventoryToast((current) => current + 1); setStorageError('');
   }
@@ -517,6 +544,15 @@ function App() {
     if (!editing) return;
     await persist(removeInventoryRow(inventory, editing.row.id));
     setEditing(undefined);
+  }
+
+  function changeQuantity(row: InventoryRow, delta: -1 | 1): Promise<void> {
+    const task = quantityQueue.current.then(async () => {
+      const next = changeInventoryQuantity(inventoryRef.current, row.id, delta);
+      await persist(next);
+    });
+    quantityQueue.current = task.then(() => undefined, () => undefined);
+    return task;
   }
 
   const results = searchCatalog(catalog, query).filter((printing) => (!catalogSet || setName(printing) === catalogSet) && (!catalogVariant || variantName(printing) === catalogVariant));
@@ -624,7 +660,7 @@ function App() {
       <div className="sidebar-footer"><span className="status-dot" />Local workspace<small>One Piece / MVP 2</small></div>
     </aside>
     <div className="workspace" inert={modalOpen} aria-hidden={modalOpen ? true : undefined}><header className="topbar"><div><span className="eyebrow">One Piece Card Game</span><span className="topbar-title">The collector’s workspace</span></div><div className="workspace-stats"><span><strong>{total}</strong> copies</span><span><strong>{distinct}</strong> printings</span></div></header>
-      <main id="main-content"><div className="page-heading"><div><p className="eyebrow">{view === 'catalog' ? '01 / Discover' : view === 'inventory' ? '02 / Your collection' : view === 'posts' ? '03 / Share your offer' : '04 / Build a deck'}</p><h1>{view === 'catalog' ? 'Card catalog.' : view === 'inventory' ? 'My inventory.' : view === 'posts' ? 'Selling posts.' : 'Decks.'}</h1><p>{view === 'catalog' ? 'Find cards. Know what you own.' : view === 'inventory' ? 'Know what you own, down to the exact printing.' : view === 'posts' ? 'Prepare plain text for Facebook groups without changing your inventory.' : 'Build a list and compare it with the cards you own.'}</p></div>{view !== 'posts' && view !== 'decks' && <button className="primary-action" type="button" onClick={(event) => openManual(event.currentTarget)}><Icon name="plus" /><span>Manual entry</span></button>}</div>
+      <main id="main-content"><div className="page-heading"><div><p className="eyebrow">{view === 'catalog' ? '01 / Discover' : view === 'inventory' ? '02 / Your collection' : view === 'posts' ? '03 / Share your offer' : '04 / Build a deck'}</p><h1>{view === 'catalog' ? 'Card catalog.' : view === 'inventory' ? 'My inventory.' : view === 'posts' ? 'Selling posts.' : 'Decks.'}</h1><p>{view === 'catalog' ? 'Find cards. Know what you own.' : view === 'inventory' ? 'Know what you own, down to the exact printing.' : view === 'posts' ? 'Prepare plain text for Facebook groups without changing your inventory.' : 'Build a list and compare it with the cards you own.'}</p></div>{view === 'inventory' && <button className="primary-action" type="button" onClick={(event) => openManual(event.currentTarget)}><Icon name="plus" /><span>Manual entry</span></button>}</div>
         {view !== 'posts' && view !== 'decks' && <section className="notice" aria-label="Local storage and backup"><Disclosure title="Local to this browser" icon="!" open={storageNoticeOpen} onChange={setStorageNoticeOpen}><p>Browser data can be cleared or evicted. Export and keep another copy of your inventory from My Inventory.</p></Disclosure></section>}
         {loading && <p role="status" className="feedback">Loading local inventory and catalog…</p>}
         {importing && <p role="status" className="feedback">Importing catalog CSV…</p>}
@@ -641,13 +677,13 @@ function App() {
           </section><section className="panel catalog-tools-panel" aria-labelledby="catalog-tools-heading"><h2 id="catalog-tools-heading">Catalog tools</h2>
             <ScanCards catalog={catalog} open={cameraOpen} onOpenChange={setCameraOpen} id="camera-entry-content" disclosure groupMatches catalogWorkflow showLanguage onSingleSelect={scanPrinting} onScanManual={scanManual} onReviewConfirm={saveReviewed} />
             <div className="catalog-tools"><button type="button" className="catalog-tools-toggle secondary" aria-expanded={catalogToolsExpanded} aria-controls="catalog-tools-content" onClick={() => setCatalogToolsOpen(!catalogToolsExpanded)}><Icon name="upload" /><span>Import / refresh catalog</span><span className="catalog-tools-indicator" aria-hidden="true">{catalogToolsExpanded ? '−' : '+'}</span></button>
-              <div id="catalog-tools-content" hidden={!catalogToolsExpanded}><p className="catalog-tools-description">The public catalog loads when none is saved. You can also import a scraper CSV or a separate CSV for each series. Files are saved only in this browser and are not verified official data.</p><div className="catalog-actions"><label className="file-label"><Icon name="upload" /><span>{catalog?.printings.length ? 'Import catalog CSV' : 'Import catalog CSV'}</span><input type="file" accept=".csv,text/csv" disabled={importing} onChange={(event) => { const file = event.target.files?.[0]; if (file) void importFile(file); event.target.value = ''; }} /></label><button type="button" className="secondary" disabled={importing || publicLoading} onClick={() => { void loadPublicCatalog(catalog); }}>{catalog?.printings.length ? 'Refresh public catalog' : 'Load public catalog'}</button></div><details className="extension-disclosure"><summary>Scraper extension (desktop)</summary><ExtensionRefresh catalog={catalog} onApply={importFromExtension} /></details>{!!catalog?.sources.length && <p className="catalog-meta">Sources: {catalog.sources.join(', ')}</p>}</div>
+              <div id="catalog-tools-content" hidden={!catalogToolsExpanded}><p className="catalog-tools-description">The public catalog loads when none is saved. You can also import a scraper CSV or a separate CSV for each series. Files are saved only in this browser and are not verified official data.</p><div className="catalog-actions"><label className="file-label"><Icon name="upload" /><span>{catalog?.printings.length ? 'Import catalog CSV' : 'Import catalog CSV'}</span><input type="file" accept=".csv,text/csv" disabled={importing} onChange={(event) => { const file = event.target.files?.[0]; if (file) void importFile(file); event.target.value = ''; }} /></label><button type="button" className="secondary" disabled={importing || publicLoading} onClick={() => { void loadPublicCatalog(catalog); }}>{catalog?.printings.length ? 'Refresh public catalog' : 'Load public catalog'}</button><a className="catalog-reference-download" href={referenceCatalogUrl} download="import-reference.csv">Download import reference CSV</a></div><p className="catalog-reference-hint">The reference contains fictional examples; replace them with your own data before importing.</p><details className="extension-disclosure"><summary>Scraper extension (desktop)</summary><ExtensionRefresh catalog={catalog} onApply={importFromExtension} /></details>{!!catalog?.sources.length && <p className="catalog-meta">Sources: {catalog.sources.join(', ')}</p>}</div>
               {!!catalog?.printings.length && <p className="catalog-meta" title={new Date(catalog.updatedAt).toLocaleString()}>Updated {new Date(catalog.updatedAt).toLocaleDateString()} · {catalog.printings.length} printing(s)</p>}
             </div></section></div> : <section className="panel inventory-search" aria-label="Search inventory"><h2>Search your collection</h2><SearchField label="Search owned cards" inputRef={inventorySearch} placeholder="Search by name or card ID" value={inventoryQuery} onChange={setInventoryQuery} /></section>}
           <aside className="filters-panel" aria-label="Filters"><div className="filter-heading"><Icon name="filter" /><h2>Filters</h2>{filterCount > 0 && <span className="filter-count">{filterCount}</span>}</div><button type="button" className="filter-toggle secondary" aria-expanded={filtersOpen} aria-controls="filter-options" onClick={() => setFiltersOpen(!filtersOpen)}><Icon name="filter" />{filtersOpen ? 'Hide filters' : 'Show filters'}{filterCount > 0 && ` (${filterCount})`}</button><div id="filter-options" className={`filter-content${filtersOpen ? ' is-open' : ''}`}>
-          {view === 'catalog' ? <><FilterSelect label="Set" value={catalogSet} options={values((catalog?.printings || []).map(setName))} onChange={(value) => changeCatalogFilter(value, 'set')} /><FilterSelect label="Variant" value={catalogVariant} options={values((catalog?.printings || []).map(variantName))} onChange={(value) => changeCatalogFilter(value, 'variant')} /></> : <><FilterSelect label="Set" value={inventoryFilters.set} options={values(inventory.map((row) => setName(row.printing)))} onChange={(value) => setInventoryFilters({ ...inventoryFilters, set: value })} /><LanguageSelect value={inventoryFilters.language} options={languageOptions(inventory.map((row) => row.language))} onChange={(value) => setInventoryFilters({ ...inventoryFilters, language: value })} /><FilterSelect label="Variant" value={inventoryFilters.variant} options={values(inventory.flatMap(inventoryVariantNames))} onChange={(value) => setInventoryFilters({ ...inventoryFilters, variant: value })} /><FilterSelect label="Location" value={inventoryFilters.location} options={values(inventory.map((row) => row.location))} onChange={(value) => setInventoryFilters({ ...inventoryFilters, location: value })} /></>}
+          {view === 'catalog' ? <><FilterSelect label="Set" value={catalogSet} options={values((catalog?.printings || []).map(setName))} onChange={(value) => changeCatalogFilter(value, 'set')} /><FilterSelect label="Artwork" value={catalogVariant} options={values((catalog?.printings || []).map(variantName))} onChange={(value) => changeCatalogFilter(value, 'variant')} /></> : <><FilterSelect label="Set" value={inventoryFilters.set} options={values(inventory.map((row) => setName(row.printing)))} onChange={(value) => setInventoryFilters({ ...inventoryFilters, set: value })} /><LanguageSelect value={inventoryFilters.language} options={languageOptions(inventory.map((row) => row.language))} onChange={(value) => setInventoryFilters({ ...inventoryFilters, language: value })} /><FilterSelect label="Artwork" value={inventoryFilters.variant} options={values(inventory.flatMap(inventoryVariantNames))} onChange={(value) => setInventoryFilters({ ...inventoryFilters, variant: value })} /><FilterSelect label="Location" value={inventoryFilters.location} options={values(inventory.map((row) => row.location))} onChange={(value) => setInventoryFilters({ ...inventoryFilters, location: value })} /></>}
           <button type="button" className="clear-filters" disabled={!filterCount} onClick={clearFilters}>Clear filters</button></div></aside>
-          {view === 'catalog' ? <ResultsSection label="Catalog results" className="results-section" title={catalogSearching ? 'Search results' : 'Available cards'} eyebrow="The library" count={<><strong>{groups.length}</strong> result(s)</>} empty={!groups.length ? { title: catalogSearching ? 'No matching cards' : loading || publicLoading ? 'Loading public catalog…' : 'No catalog loaded', description: catalogSearching ? 'Try a different name or card ID, clear filters, or add a manual entry.' : loading || publicLoading ? 'The catalog is being checked or downloaded and saved to this browser.' : 'Load the public catalog, import a CSV, or add a manual inventory entry now.', icon: <Icon name={catalogSearching ? 'search' : 'card'} /> } : undefined}>
+          {view === 'catalog' ? <ResultsSection label="Catalog results" className="results-section" title={catalogSearching ? 'Search results' : 'Available cards'} eyebrow="The library" count={<><strong>{groups.length}</strong> result(s)</>} empty={!groups.length ? { title: catalogSearching ? 'No matching cards' : loading || publicLoading ? 'Loading public catalog…' : 'No catalog loaded', description: catalogSearching ? 'Try a different name or card ID, or clear filters.' : loading || publicLoading ? 'The catalog is being checked or downloaded and saved to this browser.' : 'Load the public catalog or import a CSV. For manual inventory entry, open My Inventory.', icon: <Icon name={catalogSearching ? 'search' : 'card'} /> } : undefined}>
               {!!groups.length && <><div className="catalog-picker-results"><CardPicker catalog={catalog} query={query} onQueryChange={setQuery} onSelect={addPost} items={groups.slice(0, visibleLimit).map((group) => group.printing)} limit={visibleLimit} showSearch={false} renderItem={(printing) => {
                 const group = groups.find((item) => item.printing.id === printing.id);
                 if (!group) return null;
@@ -656,16 +692,16 @@ function App() {
                 return <CardTile printing={group.printing} rows={rows.length ? rows : undefined} groupCount={all.length} catalogMobile={mobileCatalog} showSetWithVariant showDetailsButton={false} onDetails={openDetail} artworkAction={<button type="button" className="catalog-add-icon" title="Add to inventory" aria-label={`Add ${group.printing.name} ${printingLabel(group.printing)} to inventory`} aria-description={all.length > 1 ? 'Choose an exact printing before saving.' : undefined} onClick={(event) => addPrinting(group.printing, event.currentTarget, emptyDetails, all.length > 1 ? all : undefined)}><Icon name="plus" /></button>} />;
               }} /></div>{groups.length > visibleLimit && <div className="load-more"><button type="button" className="secondary" onClick={(event) => { const button = event.currentTarget; const before = button.getBoundingClientRect().top; setVisibleLimit(visibleLimit + catalogPage); requestAnimationFrame(() => { if (button.isConnected) { const delta = button.getBoundingClientRect().top - before; if (delta) window.scrollBy(0, delta); button.focus({ preventScroll: true }); } }); }}>Show more cards ({Math.min(visibleLimit, groups.length)} of {groups.length})</button></div>}</>}
             </ResultsSection> : <ResultsSection label="Owned cards" className="results-section" title="Owned cards" eyebrow="Your vault" count={<><strong>{ownedResults.length}</strong> / {inventory.length} rows · {total} copies · {distinct} distinct printings</>} empty={!ownedResults.length ? { title: inventory.length ? 'No matching owned cards' : 'No cards owned yet', description: inventory.length ? 'Try a different search or clear your filters.' : 'Add from the catalog or use manual entry.', icon: <Icon name={inventory.length ? 'search' : 'inventory'} /> } : undefined}>{ownedResults.length > 0 && <div className="cards inventory-cards">{ownedGroups.map((group) => {
-              const row = group.rows[0];
               const grouped = group.rows.length > 1;
-              return <CardTile key={group.key} printing={group.printing} rows={group.rows} inventoryGroup={grouped ? group : undefined} showSetWithId={!grouped} showInventory showDetailsButton={false} onDetails={openDetail} onInventoryEdit={(item, trigger) => openEdit(item, trigger)} onInventoryRemove={(item, trigger) => openEdit(item, trigger, true)} leadingActions={!grouped && <button type="button" className="secondary" data-inventory-action="edit" data-inventory-row={row.id} aria-label={`Edit ${row.printing.name} inventory row`} onClick={(event) => openEdit(row, event.currentTarget)}>Edit</button>} actions={!grouped && <button type="button" className="inventory-remove" data-inventory-action="remove" data-inventory-row={row.id} aria-label={`Remove ${row.printing.name} inventory row`} onClick={(event) => openEdit(row, event.currentTarget, true)}>Remove</button>} />;
+              const row = group.rows[0];
+              return <CardTile key={group.key} printing={group.printing} rows={group.rows} inventoryGroup={grouped ? group : undefined} showSetWithId={!grouped} showInventory showDetailsButton={false} onDetails={openDetail} onInventoryRemove={(item, trigger) => openEdit(item, trigger, true)} onQuantityChange={changeQuantity} leadingActions={!grouped && <button type="button" className="secondary" data-inventory-action="edit" data-inventory-row={row.id} aria-label={`Edit ${row.printing.name} inventory row`} onClick={(event) => openEdit(row, event.currentTarget)}>Edit</button>} />;
             })}</div>}</ResultsSection>}
         </div>}
       </main>
     </div>
     {detail && <CardDetails printing={detail} rows={printingInventory(inventory, detail)} related={relatedPrintings(catalog, detail, true)} imageConfig={imageConfig} inactive={Boolean(editing)} onClose={() => setDetail(undefined)} onSelect={setDetail} onAdd={(printing, options) => addPrinting(printing, undefined, emptyDetails, options)} onPost={addPost} onEdit={(row, trigger) => openEdit(row, trigger)} onRemove={(row, trigger) => openEdit(row, trigger, true)} />}
     {(manual || selected) && <Dialog labelledBy={manual ? 'manual-heading' : 'add-heading'} focusKey={selected?.printing.id || 'manual'} entry onClose={closeEntry}>
-      {manual ? <ManualForm catalog={catalog} initial={manualPrefill} evidence={scanEvidence} rows={inventory} onSave={save} onClose={closeEntry} /> : selected && <AddForm key={selected.printing.id} printing={selected.printing} options={selected.options} rows={inventory} initialDetails={initialDetails} evidence={scanEvidence} onSave={save} onClose={closeEntry} />}
+      {manual ? <ManualForm catalog={catalog} initial={manualPrefill} evidence={scanEvidence} rows={inventory} onSave={save} onClose={closeEntry} /> : selected && <AddForm key={selected.printing.id} printing={selected.printing} options={selected.options} catalog={catalog} rows={inventory} initialDetails={initialDetails} evidence={scanEvidence} onSave={save} onClose={closeEntry} />}
     </Dialog>}
     {editing && <EditInventory key={editing.row.id} row={editing.row} removing={editing.removing} onSave={saveEdit} onRemove={removeEdit} onClose={() => setEditing(undefined)} />}
     {inventoryToast > 0 && <div role="status" className="inventory-toast success"><span key={inventoryToast}>{inventorySaveMessage}</span></div>}

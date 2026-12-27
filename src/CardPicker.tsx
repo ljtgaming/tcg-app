@@ -25,7 +25,7 @@ type CardPickerProps = {
 };
 
 function printingLabel(printing: Printing): string {
-  const variant = printingVariantLabel(printing) || 'Variant not specified';
+  const variant = printingVariantLabel(printing) || 'Artwork not specified';
   return `${displaySet(printing) || 'Set unknown'} · ${variant}${printing.known ? '' : ' · Exact printing unknown'}`;
 }
 

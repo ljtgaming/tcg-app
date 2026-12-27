@@ -39,8 +39,8 @@ export default function SellingScanPrinting({ printing, printings, selectedIds, 
       {sets.length !== 1 && <option value="">Choose a set</option>}
       {sets.map((option) => <option key={option.key} value={option.key}>{option.label}</option>)}
     </select></label>
-    {(set || sets.length === 1) && <div role="group" aria-label="Scanned card variants" className="selling-scan-variants">
-      {variants.flatMap((option) => option.printings.map((item) => <button key={item.id} type="button" className="secondary" aria-label={`Select variant ${option.label}${setLabel ? ` (${setLabel})` : ''}${option.printings.length > 1 && item.sourceCardId ? ` ${item.sourceCardId}` : ''}`} aria-pressed={selected === item.id} onClick={() => setSelected(item.id)}>
+    {(set || sets.length === 1) && <div role="group" aria-label="Scanned card artwork" className="selling-scan-variants">
+      {variants.flatMap((option) => option.printings.map((item) => <button key={item.id} type="button" className="secondary" aria-label={`Select artwork ${option.label}${setLabel ? ` (${setLabel})` : ''}${option.printings.length > 1 && item.sourceCardId ? ` ${item.sourceCardId}` : ''}`} aria-pressed={selected === item.id} onClick={() => setSelected(item.id)}>
         <CardArtwork printing={item} link={false} className="manual-variant-art" /><span>{manualVariantLabel(item)}</span>
       </button>))}
     </div>}
